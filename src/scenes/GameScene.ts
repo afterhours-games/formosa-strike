@@ -3,22 +3,41 @@ import type { Game } from '../core/Game';
 import { Pool } from '../core/pool';
 import { lerp, rand } from '../core/random';
 import { DIFFICULTY } from '../data/difficulty';
-import { PLAYER } from '../data/player';
+import { ITEM } from '../data/items';
 import type { SpawnOrder } from '../data/waves';
 import {
+  BOMB,
+  MAX_MAIN_LEVEL,
+  MAX_SUB_LEVEL,
+  MISSILE,
+  WEAPON_COLORS,
+} from '../data/weapons';
+import { PLAYER } from '../data/player';
+import {
   createEnemyBullet,
-  createPlayerBullet,
+  createPlayerShot,
   type EnemyBullet,
-  type PlayerBullet,
+  type PlayerShot,
 } from '../entities/bullet';
 import { createEnemy, resetEnemy, type Enemy } from '../entities/enemy';
+import { createItem, type Item } from '../entities/item';
 import { createPlayer, movePlayer, PLAYER_HITBOX, type Player } from '../entities/player';
 import { t } from '../i18n';
 import { StreetBackground } from '../render/background';
-import { renderHud } from '../render/hud';
-import { drawSprite, getEnemyBulletSprite } from '../render/sprites';
+import { BOMB_BUTTON, renderBombButton, renderHud } from '../render/hud';
+import { spriteSize } from '../render/spriteData';
+import { drawSprite, getEnemyBulletSprite, getItemSprite } from '../render/sprites';
+import { BombSystem, type BombHooks } from '../systems/bomb';
 import { boxesOverlap, circleBoxOverlap } from '../systems/collision';
 import { updateEnemy, type AIContext } from '../systems/enemyAI';
+import {
+  applyItem,
+  itemAboutToChange,
+  itemVariant,
+  rollDrop,
+  spawnItem,
+  updateItems,
+} from '../systems/items';
 import {
   createParticle,
   renderParticles,
@@ -27,7 +46,9 @@ import {
   updateParticles,
   type Particle,
 } from '../systems/particles';
+import { createPopup, renderPopups, spawnPopup, updatePopups, type Popup } from '../systems/popups';
 import { TestSpawner } from '../systems/spawner';
+import { WeaponSystem, type WeaponHooks } from '../systems/weapons';
 import type { Scene } from './Scene';
 
 /** 玩家死亡後多久才能點擊重來（避免誤觸） */
@@ -35,21 +56,30 @@ const RESTART_DELAY = 1.2;
 /** 撞到敵機時，敵機受到的傷害 */
 const RAM_DAMAGE = 10;
 const START_KEYS = ['Enter', 'Space', 'KeyZ'];
+const BOMB_KEYS = ['KeyX', 'Space', 'MouseRight', BOMB_BUTTON.id];
+/** 拾取道具用整台機體的大小（比受傷判定寬鬆） */
+const PICKUP = spriteSize('player');
 
 /**
- * 遊戲中場景（M1：核心手感測試版）。
- * 負責整個戰場的更新順序：玩家 → 出怪 → 敵人 → 子彈 → 碰撞 → 特效 → 回收。
+ * 遊戲中場景。
+ * 每個 tick 的順序：輸入 → 玩家 → 武器 → 出怪 → 敵人 → 發射物 → 炸彈 → 道具 → 碰撞 → 特效 → 回收。
  */
 export class GameScene implements Scene {
   private readonly diff = DIFFICULTY.normal;
   private readonly player: Player;
-  private readonly playerBullets = new Pool<PlayerBullet>(createPlayerBullet);
+  private readonly shots = new Pool<PlayerShot>(createPlayerShot);
   private readonly enemyBullets = new Pool<EnemyBullet>(createEnemyBullet);
   private readonly enemies = new Pool<Enemy>(createEnemy);
+  private readonly items = new Pool<Item>(createItem);
   private readonly particles = new Pool<Particle>(createParticle);
+  private readonly popups = new Pool<Popup>(createPopup);
+  private readonly weapons: WeaponSystem;
+  private readonly bomb = new BombSystem();
   private readonly spawner: TestSpawner;
   private readonly bg = new StreetBackground();
   private readonly ai: AIContext;
+  private readonly weaponHooks: WeaponHooks;
+  private readonly bombHooks: BombHooks;
   private score = 0;
   private time = 0;
   private shake = 0;
@@ -57,6 +87,7 @@ export class GameScene implements Scene {
 
   constructor(private readonly game: Game) {
     this.player = createPlayer(this.diff.maxHp);
+    this.weapons = new WeaponSystem(this.shots);
     this.spawner = new TestSpawner(
       (order) => this.spawnEnemy(order),
       () => this.enemies.items.some((e) => e.def.big === true),
@@ -68,6 +99,15 @@ export class GameScene implements Scene {
       bulletSpeedMul: this.diff.bulletSpeed,
       fire: (x, y, angle, speed) => this.fireEnemyBullet(x, y, angle, speed),
     };
+    this.weaponHooks = {
+      damage: (e, amount, flash) => this.damageEnemy(e, amount, flash),
+      spark: (x, y) => spawnSparks(this.particles, x, y),
+    };
+    this.bombHooks = {
+      damage: (e, amount, flash) => this.damageEnemy(e, amount, flash),
+      bulletCleared: (b) => spawnSparks(this.particles, b.x, b.y),
+    };
+    game.input.buttons = [BOMB_BUTTON];
   }
 
   // ───────────── 更新 ─────────────
@@ -75,20 +115,24 @@ export class GameScene implements Scene {
   update(dt: number): void {
     this.time += dt;
     this.bg.update(dt);
+
+    const input = this.game.input;
+    const p = this.player;
+    if (input.wasPressed(...BOMB_KEYS)) {
+      if (this.bomb.use(p, this.enemies.items, this.enemyBullets.items, this.bombHooks)) this.shake = 0.35;
+    }
+    if (this.game.debug) this.applyDebugKeys();
+
     this.updatePlayer(dt);
+    this.weapons.update(p, this.enemies.items, dt, this.weaponHooks);
     this.spawner.update(dt);
 
-    const p = this.player;
     this.ai.playerX = p.x;
     this.ai.playerY = p.y;
     this.ai.playerAlive = p.alive;
     for (const e of this.enemies.items) updateEnemy(e, dt, this.ai);
 
-    for (const b of this.playerBullets.items) {
-      b.py = b.y;
-      b.y -= PLAYER.bulletSpeed * dt;
-      if (b.y < -20) b.dead = true;
-    }
+    this.weapons.updateShots(this.enemies.items, dt);
     for (const b of this.enemyBullets.items) {
       b.px = b.x;
       b.py = b.y;
@@ -97,19 +141,23 @@ export class GameScene implements Scene {
       if (b.x < -16 || b.x > GAME_WIDTH + 16 || b.y < -16 || b.y > GAME_HEIGHT + 16) b.dead = true;
     }
 
+    this.bomb.update(dt, this.enemies.items, this.enemyBullets.items, this.bombHooks);
+    updateItems(this.items, dt);
     this.handleCollisions();
     updateParticles(this.particles, dt);
+    updatePopups(this.popups, dt);
 
     this.enemies.sweep();
-    this.playerBullets.sweep();
+    this.shots.sweep();
     this.enemyBullets.sweep();
+    this.items.sweep();
     this.particles.sweep();
+    this.popups.sweep();
 
     if (this.shake > 0) this.shake -= dt;
 
     if (!p.alive) {
       this.deadTime += dt;
-      const input = this.game.input;
       if (this.deadTime > RESTART_DELAY && (input.tap || input.wasPressed(...START_KEYS))) {
         this.game.setScene(new GameScene(this.game));
       }
@@ -138,24 +186,30 @@ export class GameScene implements Scene {
       },
       dt,
     );
-
     if (p.invuln > 0) p.invuln -= dt;
-
-    // 自動連射
-    p.fireCooldown -= dt;
-    while (p.fireCooldown <= 0) {
-      this.firePlayerBullet(p.x - PLAYER.gunOffsetX, p.y - 14);
-      this.firePlayerBullet(p.x + PLAYER.gunOffsetX, p.y - 14);
-      p.fireCooldown += PLAYER.fireInterval;
-    }
   }
 
-  private firePlayerBullet(x: number, y: number): void {
-    const b = this.playerBullets.spawn();
-    b.x = x;
-    b.y = y;
-    b.py = y;
-    b.damage = PLAYER.bulletDamage;
+  /** 開發模式的測試快捷鍵：1–3 換主武器、4–5 換副武器、+/- 調等級、B 加炸彈、H 補滿血 */
+  private applyDebugKeys(): void {
+    const input = this.game.input;
+    const p = this.player;
+    if (input.wasPressed('Digit1')) p.weapon = 'spread';
+    if (input.wasPressed('Digit2')) p.weapon = 'laser';
+    if (input.wasPressed('Digit3')) p.weapon = 'homing';
+    if (input.wasPressed('Digit4', 'Digit5')) {
+      p.sub = input.wasPressed('Digit4') ? 'missile' : 'option';
+      p.subLevel = Math.max(1, p.subLevel);
+    }
+    if (input.wasPressed('Equal', 'NumpadAdd')) {
+      p.level = Math.min(MAX_MAIN_LEVEL, p.level + 1);
+      if (p.sub) p.subLevel = Math.min(MAX_SUB_LEVEL, p.subLevel + 1);
+    }
+    if (input.wasPressed('Minus', 'NumpadSubtract')) {
+      p.level = Math.max(1, p.level - 1);
+      if (p.sub) p.subLevel = Math.max(1, p.subLevel - 1);
+    }
+    if (input.wasPressed('KeyB')) p.bombs = Math.min(BOMB.max, p.bombs + 1);
+    if (input.wasPressed('KeyH')) p.hp = p.maxHp;
   }
 
   private fireEnemyBullet(x: number, y: number, angle: number, speed: number): void {
@@ -172,22 +226,34 @@ export class GameScene implements Scene {
   }
 
   private handleCollisions(): void {
-    // 玩家子彈 → 敵人
-    for (const b of this.playerBullets.items) {
-      if (b.dead) continue;
+    // 玩家發射物 → 敵人
+    for (const s of this.shots.items) {
+      if (s.dead) continue;
       for (const e of this.enemies.items) {
         if (e.dead || e.y + e.h / 2 < 0) continue; // 還沒進畫面的打不到
-        if (boxesOverlap(b.x, b.y, PLAYER.bulletHitW, PLAYER.bulletHitH, e.x, e.y, e.w, e.h)) {
-          b.dead = true;
-          spawnSparks(this.particles, b.x, b.y - 6);
-          this.damageEnemy(e, b.damage);
+        if (boxesOverlap(s.x, s.y, s.w, s.h, e.x, e.y, e.w, e.h)) {
+          s.dead = true;
+          spawnSparks(this.particles, s.x, s.y - s.h / 2);
+          const mult = s.kind === 'missile' && e.def.ground ? MISSILE.groundMultiplier : 1;
+          this.damageEnemy(e, s.damage * mult, true);
           break;
         }
       }
     }
 
     const p = this.player;
-    if (!p.alive || p.invuln > 0) return;
+    if (!p.alive) return;
+
+    // 拾取道具
+    for (const it of this.items.items) {
+      if (it.dead) continue;
+      if (boxesOverlap(p.x, p.y, PICKUP.w, PICKUP.h, it.x, it.y, ITEM.size, ITEM.size)) {
+        it.dead = true;
+        this.pickUp(it);
+      }
+    }
+
+    if (p.invuln > 0) return;
 
     // 敵彈 → 玩家
     for (const b of this.enemyBullets.items) {
@@ -202,23 +268,34 @@ export class GameScene implements Scene {
     for (const e of this.enemies.items) {
       if (e.dead) continue;
       if (boxesOverlap(p.x, p.y, PLAYER_HITBOX.w, PLAYER_HITBOX.h, e.x, e.y, e.w * 0.8, e.h * 0.8)) {
-        this.damageEnemy(e, RAM_DAMAGE);
+        this.damageEnemy(e, RAM_DAMAGE, true);
         this.damagePlayer(PLAYER.bodyHitDamage);
         return;
       }
     }
   }
 
-  private damageEnemy(e: Enemy, amount: number): void {
+  private pickUp(it: Item): void {
+    const r = applyItem(this.player, it.kind, itemVariant(it), WEAPON_COLORS);
+    this.score += r.bonus;
+    let text = t(r.label);
+    if (r.level !== undefined) text += ` Lv${r.level}`;
+    if (r.bonus > 0) text += ` +${r.bonus}`;
+    spawnPopup(this.popups, text, r.color, it.x, it.y - 12);
+  }
+
+  private damageEnemy(e: Enemy, amount: number, flash: boolean): void {
     if (e.dead) return;
     e.hp -= amount;
-    e.flash = 0.05;
-    if (e.hp <= 0) {
-      e.dead = true;
-      this.score += e.def.score;
-      spawnExplosion(this.particles, e.x, e.y, e.def.big ? 3 : 1);
-      if (e.def.big) this.shake = 0.3;
-    }
+    if (flash) e.flash = 0.05;
+    if (e.hp > 0) return;
+
+    e.dead = true;
+    this.score += e.def.score;
+    spawnExplosion(this.particles, e.x, e.y, e.def.big ? 3 : 1);
+    if (e.def.big) this.shake = Math.max(this.shake, 0.3);
+    const drop = rollDrop(e.def);
+    if (drop) spawnItem(this.items, drop, e.x, e.y);
   }
 
   private damagePlayer(amount: number): void {
@@ -248,11 +325,16 @@ export class GameScene implements Scene {
       drawSprite(ctx, e.def.sprite, lerp(e.px, e.x, alpha), lerp(e.py, e.y, alpha), e.flash > 0);
     }
 
-    this.renderPlayerBullets(ctx, alpha);
+    this.renderBeam(ctx);
+    this.renderShots(ctx, alpha);
+    this.renderItems(ctx, alpha);
+    for (const o of this.weapons.options) {
+      drawSprite(ctx, 'option', lerp(o.px, o.x, alpha), lerp(o.py, o.y, alpha));
+    }
     this.renderPlayer(ctx, alpha);
     renderParticles(ctx, this.particles);
 
-    // 敵彈永遠畫在最上層，確保看得清楚
+    // 敵彈畫在最上層，確保看得清楚
     const img = getEnemyBulletSprite();
     const half = img.width / 2;
     for (const b of this.enemyBullets.items) {
@@ -263,21 +345,86 @@ export class GameScene implements Scene {
       );
     }
 
+    this.bomb.render(ctx);
+    renderPopups(ctx, this.popups);
     ctx.restore();
 
     const p = this.player;
-    renderHud(ctx, p.hp, p.maxHp, this.score, this.time);
+    renderHud(ctx, p, this.score, this.time);
+    const input = this.game.input;
+    if (input.touchDevice || input.lastDevice === 'touch') {
+      renderBombButton(ctx, p.bombs, this.bomb.active);
+    }
     if (!p.alive) this.renderGameOver(ctx);
   }
 
-  private renderPlayerBullets(ctx: CanvasRenderingContext2D, alpha: number): void {
-    ctx.fillStyle = '#ffb000';
-    for (const b of this.playerBullets.items) {
-      ctx.fillRect(Math.round(b.x) - 1, Math.round(lerp(b.py, b.y, alpha)) - 6, 3, 12);
+  private renderBeam(ctx: CanvasRenderingContext2D): void {
+    const beam = this.weapons.beam;
+    if (!beam.active) return;
+    const w = beam.width + (Math.floor(this.time * 30) % 2) * 2;
+    const x = Math.round(beam.x);
+    const h = Math.round(beam.bottom);
+    ctx.fillStyle = 'rgba(60, 224, 255, 0.3)';
+    ctx.fillRect(x - Math.round(w / 2) - 3, 0, w + 6, h);
+    ctx.fillStyle = '#3ce0ff';
+    ctx.fillRect(x - Math.round(w / 2), 0, w, h);
+    const core = Math.max(2, Math.round(w / 3));
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - Math.round(core / 2), 0, core, h);
+    // 機首的光點
+    ctx.beginPath();
+    ctx.arc(x, h, w / 2 + 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  private renderShots(ctx: CanvasRenderingContext2D, alpha: number): void {
+    const flicker = Math.floor(this.time * 30) % 2;
+    for (const s of this.shots.items) {
+      const x = Math.round(lerp(s.px, s.x, alpha));
+      const y = Math.round(lerp(s.py, s.y, alpha));
+      switch (s.kind) {
+        case 'pellet':
+          ctx.fillStyle = '#ff9a3c';
+          ctx.fillRect(x - 2, y - 3, 4, 6);
+          ctx.fillStyle = '#fff6d5';
+          ctx.fillRect(x - 1, y - 2, 2, 3);
+          break;
+        case 'homing': {
+          // 尾巴
+          ctx.fillStyle = 'rgba(183, 140, 255, 0.45)';
+          ctx.fillRect(Math.round(x - s.vx * 0.015) - 1, Math.round(y - s.vy * 0.015) - 1, 3, 3);
+          ctx.fillStyle = '#b78cff';
+          ctx.fillRect(x - 2, y - 2, 5, 5);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(x - 1, y - 1, 3, 3);
+          break;
+        }
+        case 'missile':
+          ctx.fillStyle = '#ffb000';
+          ctx.fillRect(x - 1, y + 4, 3, 2 + flicker * 2);
+          ctx.fillStyle = '#7dff6a';
+          ctx.fillRect(x - 1, y - 4, 3, 8);
+          ctx.fillStyle = '#f4f1de';
+          ctx.fillRect(x - 1, y - 6, 3, 2);
+          break;
+        case 'option':
+          ctx.fillStyle = '#ffd23c';
+          ctx.fillRect(x - 1, y - 4, 2, 8);
+          break;
+      }
     }
-    ctx.fillStyle = '#fff6d5';
-    for (const b of this.playerBullets.items) {
-      ctx.fillRect(Math.round(b.x), Math.round(lerp(b.py, b.y, alpha)) - 5, 1, 10);
+  }
+
+  private renderItems(ctx: CanvasRenderingContext2D, alpha: number): void {
+    for (const it of this.items.items) {
+      const icon = itemVariant(it) ?? (it.kind === 'bomb' ? 'bomb' : 'heal');
+      const flash = itemAboutToChange(it) && Math.floor(it.age * 16) % 2 === 0;
+      const img = getItemSprite(icon, flash);
+      ctx.drawImage(
+        img,
+        Math.round(lerp(it.px, it.x, alpha) - img.width / 2),
+        Math.round(lerp(it.py, it.y, alpha) - img.height / 2),
+      );
     }
   }
 
@@ -316,6 +463,6 @@ export class GameScene implements Scene {
   }
 
   debugText(): string {
-    return `E${this.enemies.count} PB${this.playerBullets.count} EB${this.enemyBullets.count} P${this.particles.count}`;
+    return `E${this.enemies.count} S${this.shots.count} EB${this.enemyBullets.count} I${this.items.count} P${this.particles.count}`;
   }
 }

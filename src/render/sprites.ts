@@ -1,3 +1,4 @@
+import { WEAPON_COLORS, type MainWeaponId, type SubWeaponId } from '../data/weapons';
 import { PALETTE, SPRITES, type SpriteDef, type SpriteId } from './spriteData';
 
 interface BuiltSprite {
@@ -50,6 +51,54 @@ export function drawSprite(
 ): void {
   const s = getSprite(id);
   ctx.drawImage(flash ? s.flash : s.image, Math.round(x - s.w / 2), Math.round(y - s.h / 2));
+}
+
+export type ItemIcon = MainWeaponId | SubWeaponId | 'bomb' | 'heal';
+
+const ITEM_LOOK: Record<ItemIcon, { color: string; letter: string }> = {
+  spread: { color: WEAPON_COLORS.spread, letter: 'S' },
+  laser: { color: WEAPON_COLORS.laser, letter: 'L' },
+  homing: { color: WEAPON_COLORS.homing, letter: 'H' },
+  missile: { color: WEAPON_COLORS.missile, letter: 'M' },
+  option: { color: WEAPON_COLORS.option, letter: 'O' },
+  bomb: { color: '#ff5a3c', letter: 'B' },
+  heal: { color: '#f4f1de', letter: '' }, // 綠色十字另外畫
+};
+
+const itemCache = new Map<string, HTMLCanvasElement>();
+
+/** 道具：圓角方塊 + 字母。flash 為變色前的白色提示 */
+export function getItemSprite(icon: ItemIcon, flash = false): HTMLCanvasElement {
+  const key = `${icon}:${flash}`;
+  let canvas = itemCache.get(key);
+  if (!canvas) {
+    const look = ITEM_LOOK[icon];
+    const size = 16;
+    canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#15172a';
+    ctx.fillRect(1, 0, size - 2, size);
+    ctx.fillRect(0, 1, size, size - 2);
+    ctx.fillStyle = flash ? '#ffffff' : look.color;
+    ctx.fillRect(2, 1, size - 4, size - 2);
+    ctx.fillRect(1, 2, size - 2, size - 4);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillRect(3, 2, size - 6, 2);
+    ctx.fillStyle = '#15172a';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(look.letter, size / 2, size / 2 + 1);
+    if (icon === 'heal') {
+      ctx.fillStyle = '#3fbf4a';
+      ctx.fillRect(7, 4, 2, 8);
+      ctx.fillRect(4, 7, 8, 2);
+    }
+    itemCache.set(key, canvas);
+  }
+  return canvas;
 }
 
 let enemyBullet: HTMLCanvasElement | null = null;

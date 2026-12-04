@@ -3,7 +3,7 @@
  * scale 是放大倍率：2 代表每格畫成 2×2 個邏輯像素。
  * 之後換成正式圖片素材時，只要改 sprites.ts 的載入方式，遊戲邏輯不用動。
  */
-export type SpriteId = 'player' | 'drone' | 'swooper' | 'gunship';
+export type SpriteId = 'player' | 'option' | 'drone' | 'swooper' | 'gunship' | 'carrier';
 
 export interface SpriteDef {
   rows: readonly string[];
@@ -20,6 +20,7 @@ export const PALETTE: Readonly<Record<string, string>> = {
   K: '#3b3f52', // 深灰
   R: '#ff4040', // 紅（敵人感測器）
   O: '#ff9a3c', // 橘
+  Y: '#ffd23c', // 黃（補給機條紋、僚機）
 };
 
 export const SPRITES: Record<SpriteId, SpriteDef> = {
@@ -42,6 +43,19 @@ export const SPRITES: Record<SpriteId, SpriteDef> = {
       '......CCC......',
       '....DD.C.DD....',
       '....D.....D....',
+    ],
+  },
+  // 僚機
+  option: {
+    scale: 2,
+    rows: [
+      '..YYY..',
+      '.YWWWY.',
+      'YWCCCWY',
+      'YWCBCWY',
+      'YWCCCWY',
+      '.YWWWY.',
+      '..YYY..',
     ],
   },
   // 小型無人機：直線下降，偶爾瞄準射擊
@@ -89,6 +103,22 @@ export const SPRITES: Record<SpriteId, SpriteDef> = {
       '.....KGGGK.....',
       '......KOK......',
       '.......O.......',
+    ],
+  },
+  // 補給機：黃黑條紋，打下來會掉道具
+  carrier: {
+    scale: 2,
+    rows: [
+      '....KKKKK....',
+      '...KYYYYYK...',
+      'KKKKYKYKYKKKK',
+      'KGGGYYYYYGGGK',
+      'KGGGYKYKYGGGK',
+      '.KKKYYYYYKKK.',
+      '....KYYYK....',
+      '....KGRGK....',
+      '.....KGK.....',
+      '......K......',
     ],
   },
 };

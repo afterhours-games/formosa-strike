@@ -1,6 +1,7 @@
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { clamp } from '../core/random';
 import { PLAYER } from '../data/player';
+import { BOMB, type MainWeaponId, type SubWeaponId } from '../data/weapons';
 import { spriteSize } from '../render/spriteData';
 
 export interface Player {
@@ -13,8 +14,14 @@ export interface Player {
   maxHp: number;
   /** 剩餘無敵時間（秒） */
   invuln: number;
-  fireCooldown: number;
   alive: boolean;
+  /** 主武器與等級（1–5） */
+  weapon: MainWeaponId;
+  level: number;
+  /** 副武器與等級（1–3）；還沒撿到時為 null */
+  sub: SubWeaponId | null;
+  subLevel: number;
+  bombs: number;
 }
 
 const SIZE = spriteSize('player');
@@ -49,8 +56,12 @@ export function createPlayer(maxHp: number): Player {
     hp: maxHp,
     maxHp,
     invuln: PLAYER.startInvulnSeconds,
-    fireCooldown: 0,
     alive: true,
+    weapon: 'spread',
+    level: 1,
+    sub: null,
+    subLevel: 0,
+    bombs: BOMB.start,
   };
 }
 

@@ -1,9 +1,25 @@
-/** 玩家子彈：筆直往上，用矩形判定 */
-export interface PlayerBullet {
+import type { Enemy } from './enemy';
+
+/** 玩家發射物的種類（光束不是發射物，另外處理） */
+export type ShotKind = 'pellet' | 'homing' | 'missile' | 'option';
+
+/** 玩家發射物：散射彈、導引彈、飛彈、僚機子彈。用矩形判定 */
+export interface PlayerShot {
+  kind: ShotKind;
   x: number;
   y: number;
+  px: number;
   py: number;
+  vx: number;
+  vy: number;
   damage: number;
+  /** 判定框 */
+  w: number;
+  h: number;
+  /** 導引彈追蹤的目標 */
+  target: Enemy | null;
+  /** 剩餘存活時間（秒），避免導引彈一直繞圈 */
+  life: number;
   dead: boolean;
 }
 
@@ -20,7 +36,21 @@ export interface EnemyBullet {
   dead: boolean;
 }
 
-export const createPlayerBullet = (): PlayerBullet => ({ x: 0, y: 0, py: 0, damage: 0, dead: true });
+export const createPlayerShot = (): PlayerShot => ({
+  kind: 'pellet',
+  x: 0,
+  y: 0,
+  px: 0,
+  py: 0,
+  vx: 0,
+  vy: 0,
+  damage: 0,
+  w: 0,
+  h: 0,
+  target: null,
+  life: 0,
+  dead: true,
+});
 
 export const createEnemyBullet = (): EnemyBullet => ({
   x: 0,

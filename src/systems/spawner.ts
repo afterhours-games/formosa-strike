@@ -1,9 +1,9 @@
 import { pick } from '../core/random';
-import { BIG_WAVE, TEST_WAVES, type SpawnOrder } from '../data/waves';
+import { BIG_WAVE, CARRIER_WAVE, TEST_WAVES, type SpawnOrder } from '../data/waves';
 
 /**
- * M1 測試用的出怪器：每隔一段時間隨機出一波敵人，越後面間隔越短。
- * 每第 6 波改出大型敵人（場上已有大型敵人時跳過）。
+ * 測試用的出怪器：每隔一段時間隨機出一波敵人，越後面間隔越短。
+ * 每第 6 波改出大型敵人（場上已有大型敵人時跳過），第 2、6、10…波出補給機。
  * M3 會換成依關卡時間軸出怪。
  */
 export class TestSpawner {
@@ -23,7 +23,8 @@ export class TestSpawner {
     if (this.time >= this.nextWaveAt) {
       this.waveCount++;
       const big = this.waveCount % 6 === 0 && !this.bigEnemyAlive();
-      const wave = (big ? BIG_WAVE : pick(TEST_WAVES))();
+      const carrier = !big && this.waveCount % 4 === 2;
+      const wave = (big ? BIG_WAVE : carrier ? CARRIER_WAVE : pick(TEST_WAVES))();
       for (const order of wave) this.queue.push({ at: this.time + order.delay, order });
       this.nextWaveAt = this.time + Math.max(1.2, 2.8 - this.time * 0.012);
     }

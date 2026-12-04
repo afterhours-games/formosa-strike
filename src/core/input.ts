@@ -17,6 +17,14 @@ const PREVENT_DEFAULT = new Set([...Object.keys(MOVE_KEYS), 'Space']);
 
 export type InputDevice = 'touch' | 'mouse' | 'keyboard';
 
+/** 觸控按鈕（例如炸彈）：圓形範圍，遊戲座標 */
+export interface TouchButton {
+  id: string;
+  x: number;
+  y: number;
+  r: number;
+}
+
 /**
  * 收集鍵盤、滑鼠、觸控輸入，整理成遊戲每個 tick 讀取的狀態。
  *
@@ -41,6 +49,13 @@ export class Input {
   tap: { x: number; y: number } | null = null;
   /** 最近使用的輸入方式 */
   lastDevice: InputDevice = 'keyboard';
+  /** 主要操作方式是觸控（手機、平板） */
+  readonly touchDevice = window.matchMedia('(pointer: coarse)').matches;
+  /**
+   * 觸控按鈕。手指按在按鈕上時觸發 wasPressed(按鈕 id)，而且這根手指不會拿來移動戰機。
+   * 只對觸控有效，滑鼠點擊不會觸發。
+   */
+  buttons: TouchButton[] = [];
 
   constructor(private readonly viewport: Viewport) {
     window.addEventListener('keydown', this.onKeyDown);
@@ -116,7 +131,13 @@ export class Input {
       return;
     }
     this.lastDevice = 'touch';
-    // 只有第一根手指負責移動，其他手指留給按鈕（例如炸彈）
+    const p = this.tap;
+    const button = this.buttons.find((b) => (p.x - b.x) ** 2 + (p.y - b.y) ** 2 <= b.r * b.r);
+    if (button) {
+      this.pressed.add(button.id);
+      return;
+    }
+    // 只有第一根手指負責移動，其他手指留給按鈕
     if (this.dragId === null) {
       this.dragId = e.pointerId;
       this.lastX = e.clientX;

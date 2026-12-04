@@ -1,4 +1,5 @@
 import type { SpriteId } from '../render/spriteData';
+import type { DropEntry } from './items';
 
 /** 移動方式 */
 export type Behavior =
@@ -32,9 +33,14 @@ export interface EnemyDef {
   hover?: { y: number; stay: number };
   /** 大型敵人：同時只出現一台，爆炸較大 */
   big?: boolean;
+  /** 地面敵人：對地飛彈傷害加倍（地面敵人在 M3 加入） */
+  ground?: boolean;
+  /** 被擊落時掉落道具的機率（0–1）與種類權重 */
+  dropChance?: number;
+  drops?: readonly DropEntry[];
 }
 
-export type EnemyId = 'drone' | 'swooper' | 'gunship';
+export type EnemyId = 'drone' | 'swooper' | 'gunship' | 'carrier';
 
 /** 敵人數值。調整平衡改這裡就好。 */
 export const ENEMIES: Record<EnemyId, EnemyDef> = {
@@ -62,5 +68,24 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     hover: { y: 140, stay: 7 },
     fire: { interval: 1.4, firstDelay: [0.8, 1.2], count: 3, spread: 0.28, bulletSpeed: 150 },
     big: true,
+    dropChance: 1,
+    drops: [
+      { item: 'bomb', weight: 4 },
+      { item: 'heal', weight: 3 },
+      { item: 'weapon', weight: 3 },
+    ],
+  },
+  // 補給機：黃黑條紋，不攻擊，打下來一定掉武器或副武器道具
+  carrier: {
+    sprite: 'carrier',
+    hp: 12,
+    score: 300,
+    behavior: 'straight',
+    speed: 55,
+    dropChance: 1,
+    drops: [
+      { item: 'weapon', weight: 6 },
+      { item: 'sub', weight: 4 },
+    ],
   },
 };

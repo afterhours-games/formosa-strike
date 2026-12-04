@@ -56,3 +56,6 @@ const swoop: WaveFactory = () => {
 export const TEST_WAVES: readonly WaveFactory[] = [line, column, vee, weave, swoop];
 
 export const BIG_WAVE: WaveFactory = () => [{ delay: 0, enemy: 'gunship', x: rand(120, 240) }];
+
+/** 補給機：打下來會掉道具 */
+export const CARRIER_WAVE: WaveFactory = () => [{ delay: 0, enemy: 'carrier', x: rand(80, 280) }];

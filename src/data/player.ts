@@ -18,19 +18,12 @@ export const PLAYER = {
   /** 撞到敵機扣的血量 */
   bodyHitDamage: 2,
 
-  /** 自動射擊間隔（秒）：每秒 12 發，每發左右兩顆 */
-  fireInterval: 1 / 12,
-  bulletSpeed: 720,
-  bulletDamage: 1,
-  /** 兩顆子彈離機體中心的距離 */
-  gunOffsetX: 5,
-  /** 子彈的判定框（比畫面上看到的略寬，比較好打中） */
-  bulletHitW: 6,
-  bulletHitH: 14,
+  /** 子彈從機首哪裡射出（相對機體中心往上） */
+  muzzleOffsetY: 14,
 
   /** 出生位置 */
   startX: 180,
   startY: 560,
   /** 移動範圍的上緣（留空間給 HUD） */
-  minY: 40,
+  minY: 56,
 } as const;

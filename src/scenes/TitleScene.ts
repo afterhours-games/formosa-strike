@@ -10,9 +10,11 @@ import type { Scene } from './Scene';
 export class TitleScene implements Scene {
   private time = 0;
   private readonly bg = new StreetBackground();
-  private readonly isTouch = window.matchMedia('(pointer: coarse)').matches;
+  private readonly isTouch: boolean;
 
-  constructor(private readonly game: Game) {}
+  constructor(private readonly game: Game) {
+    this.isTouch = game.input.touchDevice;
+  }
 
   update(dt: number): void {
     this.time += dt;
