@@ -18,5 +18,9 @@
   "maxPower": "MAX",
   "rotate": "請將手機轉回直向",
   "updateAvailable": "有新版本",
-  "update": "更新"
+  "update": "更新",
+  "stage": "STAGE",
+  "stage1Name": "夜市老街",
+  "stageClear": "STAGE CLEAR",
+  "tapToContinue": "點擊繼續"
 }

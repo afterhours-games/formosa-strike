@@ -4,6 +4,8 @@ import { Pool } from '../core/pool';
 import { lerp, rand } from '../core/random';
 import { DIFFICULTY } from '../data/difficulty';
 import { ITEM } from '../data/items';
+import { STAGE_1 } from '../data/stages/stage1';
+import type { StageDef } from '../data/stages/types';
 import type { SpawnOrder } from '../data/waves';
 import {
   BOMB,
@@ -47,12 +49,14 @@ import {
   type Particle,
 } from '../systems/particles';
 import { createPopup, renderPopups, spawnPopup, updatePopups, type Popup } from '../systems/popups';
-import { TestSpawner } from '../systems/spawner';
+import { StageRunner } from '../systems/stage';
 import { WeaponSystem, type WeaponHooks } from '../systems/weapons';
 import type { Scene } from './Scene';
 
-/** 玩家死亡後多久才能點擊重來（避免誤觸） */
+/** 玩家死亡或過關後多久才能點擊重來（避免誤觸） */
 const RESTART_DELAY = 1.2;
+/** 開場顯示關卡名稱的秒數 */
+const INTRO_SECONDS = 3;
 /** 撞到敵機時，敵機受到的傷害 */
 const RAM_DAMAGE = 10;
 const START_KEYS = ['Enter', 'Space', 'KeyZ'];
@@ -62,7 +66,7 @@ const PICKUP = spriteSize('player');
 
 /**
  * 遊戲中場景。
- * 每個 tick 的順序：輸入 → 玩家 → 武器 → 出怪 → 敵人 → 發射物 → 炸彈 → 道具 → 碰撞 → 特效 → 回收。
+ * 每個 tick 的順序：輸入 → 玩家 → 武器 → 關卡出怪 → 敵人 → 發射物 → 炸彈 → 道具 → 碰撞 → 特效 → 回收。
  */
 export class GameScene implements Scene {
   private readonly diff = DIFFICULTY.normal;
@@ -75,7 +79,7 @@ export class GameScene implements Scene {
   private readonly popups = new Pool<Popup>(createPopup);
   private readonly weapons: WeaponSystem;
   private readonly bomb = new BombSystem();
-  private readonly spawner: TestSpawner;
+  private readonly stage: StageRunner;
   private readonly bg = new StreetBackground();
   private readonly ai: AIContext;
   private readonly weaponHooks: WeaponHooks;
@@ -84,14 +88,19 @@ export class GameScene implements Scene {
   private time = 0;
   private shake = 0;
   private deadTime = 0;
+  private clearTime = 0;
 
-  constructor(private readonly game: Game) {
+  constructor(
+    private readonly game: Game,
+    stage: StageDef = STAGE_1,
+  ) {
     this.player = createPlayer(this.diff.maxHp);
     this.weapons = new WeaponSystem(this.shots);
-    this.spawner = new TestSpawner(
-      (order) => this.spawnEnemy(order),
-      () => this.enemies.items.some((e) => e.def.big === true),
-    );
+    this.stage = new StageRunner(stage, {
+      spawn: (order) => this.spawnEnemy(order),
+      bigEnemyAlive: () => this.enemies.items.some((e) => !e.dead && e.def.big === true),
+      enemyCount: () => this.enemies.items.filter((e) => !e.dead).length,
+    });
     this.ai = {
       playerX: this.player.x,
       playerY: this.player.y,
@@ -125,7 +134,7 @@ export class GameScene implements Scene {
 
     this.updatePlayer(dt);
     this.weapons.update(p, this.enemies.items, dt, this.weaponHooks);
-    this.spawner.update(dt);
+    if (p.alive) this.stage.update(dt);
 
     this.ai.playerX = p.x;
     this.ai.playerY = p.y;
@@ -156,10 +165,13 @@ export class GameScene implements Scene {
 
     if (this.shake > 0) this.shake -= dt;
 
-    if (!p.alive) {
-      this.deadTime += dt;
-      if (this.deadTime > RESTART_DELAY && (input.tap || input.wasPressed(...START_KEYS))) {
-        this.game.setScene(new GameScene(this.game));
+    if (!p.alive || this.stage.cleared) {
+      // 死亡或過關：等一下再接受點擊，重新開始這一關（正式的結算畫面在 M4）
+      if (p.alive) this.clearTime += dt;
+      else this.deadTime += dt;
+      const wait = p.alive ? this.clearTime : this.deadTime;
+      if (wait > RESTART_DELAY && (input.tap || input.wasPressed(...START_KEYS))) {
+        this.game.setScene(new GameScene(this.game, this.stage.stage));
       }
     }
   }
@@ -189,7 +201,7 @@ export class GameScene implements Scene {
     if (p.invuln > 0) p.invuln -= dt;
   }
 
-  /** 開發模式的測試快捷鍵：1–3 換主武器、4–5 換副武器、+/- 調等級、B 加炸彈、H 補滿血 */
+  /** 開發模式的測試快捷鍵：1–3 換主武器、4–5 換副武器、+/- 調等級、B 加炸彈、H 補滿血、N 跳到下一個 Boss */
   private applyDebugKeys(): void {
     const input = this.game.input;
     const p = this.player;
@@ -210,6 +222,7 @@ export class GameScene implements Scene {
     }
     if (input.wasPressed('KeyB')) p.bombs = Math.min(BOMB.max, p.bombs + 1);
     if (input.wasPressed('KeyH')) p.hp = p.maxHp;
+    if (input.wasPressed('KeyN')) this.stage.skipToNextBoss();
   }
 
   private fireEnemyBullet(x: number, y: number, angle: number, speed: number): void {
@@ -355,7 +368,9 @@ export class GameScene implements Scene {
     if (input.touchDevice || input.lastDevice === 'touch') {
       renderBombButton(ctx, p.bombs, this.bomb.active);
     }
+    if (this.time < INTRO_SECONDS) this.renderStageIntro(ctx);
     if (!p.alive) this.renderGameOver(ctx);
+    else if (this.stage.cleared) this.renderStageClear(ctx);
   }
 
   private renderBeam(ctx: CanvasRenderingContext2D): void {
@@ -446,6 +461,36 @@ export class GameScene implements Scene {
     drawSprite(ctx, 'player', x, y);
   }
 
+  /** 開場：STAGE 1 + 關卡名稱，最後半秒淡出 */
+  private renderStageIntro(ctx: CanvasRenderingContext2D): void {
+    const def = this.stage.stage;
+    ctx.globalAlpha = Math.min(1, (INTRO_SECONDS - this.time) / 0.5);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffb000';
+    ctx.font = `bold 18px ${FONT}`;
+    ctx.fillText(`${t('stage')} ${def.number}`, GAME_WIDTH / 2, 250);
+    ctx.fillStyle = '#f4f1de';
+    ctx.font = `bold 28px ${FONT}`;
+    ctx.fillText(t(def.name), GAME_WIDTH / 2, 288);
+    ctx.globalAlpha = 1;
+  }
+
+  private renderStageClear(ctx: CanvasRenderingContext2D): void {
+    ctx.fillStyle = 'rgba(11, 13, 26, 0.6)';
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffb000';
+    ctx.font = `bold 32px ${FONT}`;
+    ctx.fillText(t('stageClear'), GAME_WIDTH / 2, 270);
+    ctx.fillStyle = '#f4f1de';
+    ctx.font = `bold 16px ${FONT}`;
+    ctx.fillText(`${t('score')}  ${this.score}`, GAME_WIDTH / 2, 310);
+    if (this.clearTime > RESTART_DELAY && Math.floor(this.time * 2.5) % 2 === 0) {
+      ctx.font = `14px ${FONT}`;
+      ctx.fillText(t('tapToContinue'), GAME_WIDTH / 2, 380);
+    }
+  }
+
   private renderGameOver(ctx: CanvasRenderingContext2D): void {
     ctx.fillStyle = 'rgba(11, 13, 26, 0.6)';
     ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
@@ -463,6 +508,7 @@ export class GameScene implements Scene {
   }
 
   debugText(): string {
-    return `E${this.enemies.count} S${this.shots.count} EB${this.enemyBullets.count} I${this.items.count} P${this.particles.count}`;
+    const st = this.stage;
+    return `T${Math.floor(st.time)}${st.holding ? ' BOSS' : ''} E${this.enemies.count} S${this.shots.count} EB${this.enemyBullets.count} I${this.items.count} P${this.particles.count}`;
   }
 }

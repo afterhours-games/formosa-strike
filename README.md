@@ -47,6 +47,17 @@ scripts/            工具腳本（例如產生圖示）
 - **固定步長更新**：遊戲邏輯每秒更新 60 次，不管螢幕是 60Hz 還是 120Hz，遊戲速度都一樣。
 - **切到背景或手機轉橫向時自動暫停**。
 
+## 調整關卡
+
+第 1 關的出怪表在 [src/data/stages/stage1.ts](src/data/stages/stage1.ts)：
+
+- `timeline`：固定時間軸，`at` 是關卡時間（秒），`wave` 是要出的編隊（編隊在 `src/data/waves.ts`）。
+- `hold: true`：Boss 用，出場後關卡時間暫停，等大型敵人都不在了才繼續。
+- `random`：在 `from`–`to` 這段時間內，每隔 `every` 秒從隨機池抽一組小編隊。
+- `end`：關卡時間到這裡、場上敵人清空就過關。
+
+開發模式下按 `N` 可以直接跳到下一個 Boss。
+
 ## 測試與發佈
 
 - **目前都在本機測試**（`npm run dev`），GitHub repo 只用來存放程式碼。

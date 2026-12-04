@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Game } from '../src/core/Game';
+import type { StageDef } from '../src/data/stages/types';
+import { single } from '../src/data/waves';
 import { GameScene } from '../src/scenes/GameScene';
 
 /** 不用畫面的假 Game：只提供 GameScene 會用到的輸入介面 */
@@ -40,6 +42,7 @@ type Internals = {
   enemies: { count: number };
   enemyBullets: { count: number };
   items: { count: number };
+  stage: { cleared: boolean };
 };
 
 function run(scene: GameScene, ticks: number, until?: () => boolean): void {
@@ -102,5 +105,26 @@ describe('GameScene 模擬', () => {
     game.release();
     expect(s.player.bombs).toBe(bombs - 1);
     expect(s.enemyBullets.count).toBe(0);
+  });
+
+  it('關卡跑完、敵人清空後過關，點擊後重新開始', () => {
+    const short: StageDef = {
+      number: 1,
+      name: 'stage1Name',
+      end: 3,
+      timeline: [{ at: 0.5, wave: single('drone', 180) }],
+      random: [],
+    };
+    const game = fakeGame();
+    const scene = new GameScene(game as unknown as Game, short);
+    const s = scene as unknown as Internals;
+    run(scene, 60 * 20, () => s.stage.cleared);
+    expect(s.player.alive).toBe(true);
+    expect(s.stage.cleared).toBe(true);
+    expect(s.score).toBeGreaterThan(0);
+    run(scene, 60 * 2);
+    game.press('Enter');
+    scene.update(1 / 60);
+    expect(game.scenes).toHaveLength(1);
   });
 });

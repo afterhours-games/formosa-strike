@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMIES } from '../src/data/enemies';
-import { BIG_WAVE, TEST_WAVES } from '../src/data/waves';
+import { STAGE_1 } from '../src/data/stages/stage1';
+import { SMALL_WAVES } from '../src/data/waves';
 import en from '../src/i18n/en.json';
 import zhTW from '../src/i18n/zh-TW.json';
 import { PALETTE, SPRITES } from '../src/render/spriteData';
@@ -19,7 +20,8 @@ describe('像素圖資料', () => {
 
 describe('出怪資料', () => {
   it('每一波都只出現已定義的敵人，且從畫面範圍內出場', () => {
-    for (const factory of [...TEST_WAVES, BIG_WAVE]) {
+    const factories = [...SMALL_WAVES, ...STAGE_1.timeline.map((ev) => ev.wave)];
+    for (const factory of factories) {
       for (const order of factory()) {
         expect(ENEMIES[order.enemy]).toBeDefined();
         expect(order.x).toBeGreaterThanOrEqual(0);

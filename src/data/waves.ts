@@ -17,45 +17,62 @@ export interface SpawnOrder {
   freq?: number;
 }
 
+/** 一波敵人：每次呼叫產生一組出怪指令 */
 export type WaveFactory = () => SpawnOrder[];
 
 const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 
-/**
- * M1 測試用的敵群（正式關卡的時間軸在 M3 製作）。
- * 每次呼叫都會產生一點隨機變化。
- */
-const line: WaveFactory = () =>
-  range(5).map((i): SpawnOrder => ({ delay: i * 0.12, enemy: 'drone', x: 60 + i * 60 }));
+// ───────────── 編隊（固定位置，給關卡時間軸用，玩家可以背版） ─────────────
 
-const column: WaveFactory = () => {
-  const x = rand(60, 300);
-  return range(4).map((i): SpawnOrder => ({ delay: i * 0.45, enemy: 'drone', x }));
-};
+/** 橫排無人機，以 cx 為中心 */
+export const line =
+  (n = 5, cx = 180, gap = 60): WaveFactory =>
+  () =>
+    range(n).map((i): SpawnOrder => ({ delay: i * 0.12, enemy: 'drone', x: cx + (i - (n - 1) / 2) * gap }));
 
-const vee: WaveFactory = () => {
-  const c = rand(110, 250);
-  return [-2, -1, 0, 1, 2].map(
-    (k): SpawnOrder => ({ delay: Math.abs(k) * 0.2, enemy: 'drone', x: c + k * 34 }),
-  );
-};
+/** 直排無人機，一台接一台從同一個位置下來 */
+export const column =
+  (x: number, n = 4): WaveFactory =>
+  () =>
+    range(n).map((i): SpawnOrder => ({ delay: i * 0.45, enemy: 'drone', x }));
 
-const weave: WaveFactory = () => {
-  const c = rand(120, 240);
-  return range(5).map(
-    (i): SpawnOrder => ({ delay: i * 0.3, enemy: 'drone', x: c, behavior: 'sine', amp: 70, freq: 2.2 }),
-  );
-};
+/** V 字隊形，中間那台先到 */
+export const vee =
+  (cx: number): WaveFactory =>
+  () =>
+    [-2, -1, 0, 1, 2].map((k): SpawnOrder => ({ delay: Math.abs(k) * 0.2, enemy: 'drone', x: cx + k * 34 }));
 
-const swoop: WaveFactory = () => {
-  const dir = pick([1, -1] as const);
-  const x = dir === 1 ? 50 : 310;
-  return range(4).map((i): SpawnOrder => ({ delay: i * 0.3, enemy: 'swooper', x, dir }));
-};
+/** 左右擺動往下的一串無人機 */
+export const weave =
+  (cx: number, n = 5): WaveFactory =>
+  () =>
+    range(n).map(
+      (i): SpawnOrder => ({ delay: i * 0.3, enemy: 'drone', x: cx, behavior: 'sine', amp: 70, freq: 2.2 }),
+    );
 
-export const TEST_WAVES: readonly WaveFactory[] = [line, column, vee, weave, swoop];
+/** 俯衝機：dir 1 從左邊下來往右彎，-1 從右邊下來往左彎 */
+export const swoop =
+  (dir: 1 | -1, n = 4): WaveFactory =>
+  () =>
+    range(n).map((i): SpawnOrder => ({ delay: i * 0.3, enemy: 'swooper', x: dir === 1 ? 50 : 310, dir }));
 
-export const BIG_WAVE: WaveFactory = () => [{ delay: 0, enemy: 'gunship', x: rand(120, 240) }];
+/** 單一台敵人（大型敵人、補給機） */
+export const single =
+  (enemy: EnemyId, x: number): WaveFactory =>
+  () => [{ delay: 0, enemy, x }];
 
-/** 補給機：打下來會掉道具 */
-export const CARRIER_WAVE: WaveFactory = () => [{ delay: 0, enemy: 'carrier', x: rand(80, 280) }];
+/** 同時出好幾組編隊 */
+export const together =
+  (...waves: WaveFactory[]): WaveFactory =>
+  () =>
+    waves.flatMap((w) => w());
+
+// ───────────── 隨機小編隊（給隨機池用，每次位置都不一樣） ─────────────
+
+export const SMALL_WAVES: readonly WaveFactory[] = [
+  () => line()(),
+  () => column(rand(60, 300))(),
+  () => vee(rand(110, 250))(),
+  () => weave(rand(120, 240))(),
+  () => swoop(pick([1, -1] as const))(),
+];

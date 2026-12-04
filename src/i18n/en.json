@@ -18,5 +18,9 @@
   "maxPower": "MAX",
   "rotate": "Please rotate your device to portrait",
   "updateAvailable": "A new version is available",
-  "update": "Update"
+  "update": "Update",
+  "stage": "STAGE",
+  "stage1Name": "Night Market",
+  "stageClear": "STAGE CLEAR",
+  "tapToContinue": "Tap to continue"
 }
