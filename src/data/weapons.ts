@@ -17,6 +17,18 @@ export const WEAPON_COLORS: Record<MainWeaponId | SubWeaponId, string> = {
   option: '#ffd23c',
 };
 
+/**
+ * 能打到地面敵人的發射物：只有副武器（對地飛彈、僚機）。
+ * 主武器（散射砲、穿雲光束、導引彈）只打空中敵人，子彈會從地面敵人上方飛過去。
+ * 炸彈不受這個限制，對地面、空中都有效。
+ */
+export const HITS_GROUND: Record<'pellet' | 'homing' | 'missile' | 'option', boolean> = {
+  pellet: false,
+  homing: false,
+  missile: true,
+  option: true,
+};
+
 // ── 主武器 ──
 
 /** 散射砲：扇形散射，越升級越寬。angles 是角度（0 = 正上方） */
@@ -46,7 +58,7 @@ export const HOMING_LEVELS = [
   { interval: 0.3, launchAngles: [-60, -30, 0, 30, 60] },
   { interval: 0.3, launchAngles: [-70, -45, -15, 15, 45, 70] },
 ] as const;
-export const HOMING = { speed: 380, turnRate: 7, damage: 2.5, hitW: 8, hitH: 8 } as const;
+export const HOMING = { speed: 380, turnRate: 7, damage: 1.8, hitW: 8, hitH: 8 } as const;
 
 // ── 副武器 ──
 

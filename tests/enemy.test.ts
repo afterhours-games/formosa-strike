@@ -13,6 +13,7 @@ function context(playerX = 180, playerY = 560): AIContext & { shots: number[] } 
     playerY,
     playerAlive: true,
     bulletSpeedMul: 1,
+    fireRateMul: 1,
     fire: (_x, _y, angle) => shots.push(angle),
     shots,
   };
@@ -49,7 +50,7 @@ describe('敵人 AI', () => {
     expect(c.shots).toHaveLength(0);
   });
 
-  it('武裝直升機一次射 3 發扇形', () => {
+  it(`武裝直升機一次射 ${ENEMIES.gunship.fire!.count} 發扇形`, () => {
     const e = createEnemy();
     resetEnemy(e, { delay: 0, enemy: 'gunship', x: 180 });
     e.y = 140;
@@ -57,7 +58,21 @@ describe('敵人 AI', () => {
     e.fireTimer = 0;
     const c = context();
     updateEnemy(e, DT, c);
-    expect(c.shots).toHaveLength(3);
+    expect(c.shots).toHaveLength(ENEMIES.gunship.fire!.count);
+  });
+
+  it('開火頻率倍率越高，下一次開火越快（關卡後段）', () => {
+    const next = (fireRateMul: number) => {
+      const e = createEnemy();
+      resetEnemy(e, { delay: 0, enemy: 'drone', x: 180 });
+      e.y = 100;
+      e.fireTimer = 0;
+      updateEnemy(e, DT, { ...context(), fireRateMul });
+      return e.fireTimer;
+    };
+    const interval = ENEMIES.drone.fire!.interval;
+    expect(next(1)).toBeGreaterThanOrEqual(interval * 0.85 - 1e-9);
+    expect(next(2)).toBeLessThanOrEqual((interval * 1.15) / 2 + 1e-9);
   });
 
   it('飛出畫面下方就消失', () => {

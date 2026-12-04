@@ -52,11 +52,11 @@ export type EnemyId = 'drone' | 'swooper' | 'gunship' | 'carrier' | 'turret' | '
 export const ENEMIES: Record<EnemyId, EnemyDef> = {
   drone: {
     sprite: 'drone',
-    hp: 3,
+    hp: 4,
     score: 100,
     behavior: 'straight',
     speed: 100,
-    fire: { interval: 2.4, firstDelay: [0.5, 1.8], count: 1, spread: 0, bulletSpeed: 170 },
+    fire: { interval: 2.4, firstDelay: [0.3, 0.9], count: 1, spread: 0, bulletSpeed: 200 },
   },
   swooper: {
     sprite: 'swooper',
@@ -72,13 +72,13 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     behavior: 'hover',
     speed: 80,
     hover: { y: 140, stay: 7 },
-    fire: { interval: 1.4, firstDelay: [0.8, 1.2], count: 3, spread: 0.28, bulletSpeed: 150 },
+    fire: { interval: 1.4, firstDelay: [0.8, 1.2], count: 5, spread: 0.22, bulletSpeed: 150 },
     big: true,
     dropChance: 1,
     drops: [
       { item: 'bomb', weight: 4 },
-      { item: 'heal', weight: 3 },
-      { item: 'weapon', weight: 3 },
+      { item: 'heal', weight: 1 },
+      { item: 'weapon', weight: 5 },
     ],
   },
   // 補給機：黃黑條紋，不攻擊，打下來一定掉武器或副武器道具
@@ -120,7 +120,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     barrel: 11,
     dropChance: 0.2,
     drops: [
-      { item: 'bomb', weight: 1 },
+      { item: 'bomb', weight: 2 },
       { item: 'heal', weight: 1 },
     ],
   },

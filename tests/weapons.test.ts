@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Pool } from '../src/core/pool';
-import { HOMING_LEVELS, MAX_MAIN_LEVEL, OPTION_LEVELS, SPREAD_LEVELS } from '../src/data/weapons';
+import { HITS_GROUND, HOMING_LEVELS, MAX_MAIN_LEVEL, OPTION_LEVELS, SPREAD_LEVELS } from '../src/data/weapons';
 import { createPlayerShot, type PlayerShot } from '../src/entities/bullet';
 import { createEnemy, resetEnemy, type Enemy } from '../src/entities/enemy';
 import { createPlayer, type Player } from '../src/entities/player';
-import { WeaponSystem, type WeaponHooks } from '../src/systems/weapons';
+import { nearestEnemy, WeaponSystem, type WeaponHooks } from '../src/systems/weapons';
 
 const DT = 1 / 60;
 
@@ -135,5 +135,37 @@ describe('副武器', () => {
     p.alive = false;
     weapons.update(p, [], DT, hooks);
     expect(weapons.options).toHaveLength(0);
+  });
+});
+
+describe('地面敵人只有副武器打得到', () => {
+  function groundAt(x: number, y: number): Enemy {
+    const e = createEnemy();
+    resetEnemy(e, { delay: 0, enemy: 'tank', x });
+    e.dead = false;
+    e.y = y;
+    return e;
+  }
+
+  it('主武器的發射物打不到地面，副武器打得到', () => {
+    expect(HITS_GROUND.pellet).toBe(false);
+    expect(HITS_GROUND.homing).toBe(false);
+    expect(HITS_GROUND.missile).toBe(true);
+    expect(HITS_GROUND.option).toBe(true);
+  });
+
+  it('穿雲光束照不到地面敵人', () => {
+    const { weapons, p, damage, hooks } = setup((p) => (p.weapon = 'laser'));
+    const tank = groundAt(180, 200);
+    const air = enemyAt(180, 100);
+    weapons.update(p, [tank, air], DT, hooks);
+    expect(damage.map((d) => d.e)).toEqual([air]);
+  });
+
+  it('導引彈不會追地面敵人', () => {
+    const tank = groundAt(180, 300);
+    const air = enemyAt(60, 100);
+    expect(nearestEnemy([tank, air], 180, 400, true)).toBe(air);
+    expect(nearestEnemy([tank], 180, 400, true)).toBeNull();
   });
 });

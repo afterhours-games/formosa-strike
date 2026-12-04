@@ -47,12 +47,12 @@ export function isTargetable(e: Enemy): boolean {
   return !e.dead && e.y + e.h / 2 > 0 && e.y - e.h / 2 < GAME_HEIGHT;
 }
 
-/** 找離 (x, y) 最近、可攻擊的敵人 */
-export function nearestEnemy(enemies: readonly Enemy[], x: number, y: number): Enemy | null {
+/** 找離 (x, y) 最近、可攻擊的敵人。airOnly：只找空中敵人（導引彈用） */
+export function nearestEnemy(enemies: readonly Enemy[], x: number, y: number, airOnly = false): Enemy | null {
   let best: Enemy | null = null;
   let bestDist = Infinity;
   for (const e of enemies) {
-    if (!isTargetable(e)) continue;
+    if (!isTargetable(e) || (airOnly && e.def.ground)) continue;
     const d = (e.x - x) ** 2 + (e.y - y) ** 2;
     if (d < bestDist) {
       bestDist = d;
@@ -211,7 +211,7 @@ export class WeaponSystem {
     const spark = this.beamTicks % 4 === 0;
 
     for (const e of enemies) {
-      if (!isTargetable(e)) continue;
+      if (!isTargetable(e) || e.def.ground) continue; // 主武器打不到地面敵人
       if (e.y - e.h / 2 > bottom) continue; // 在機首後面的打不到
       if (Math.abs(e.x - x) * 2 >= e.w + cfg.width) continue;
       hooks.damage(e, cfg.dps * dt, flash);
@@ -220,7 +220,7 @@ export class WeaponSystem {
   }
 
   private steer(s: PlayerShot, enemies: readonly Enemy[], dt: number): void {
-    if (!s.target || !isTargetable(s.target)) s.target = nearestEnemy(enemies, s.x, s.y);
+    if (!s.target || !isTargetable(s.target)) s.target = nearestEnemy(enemies, s.x, s.y, true);
     const t = s.target;
     if (!t) return;
     const current = Math.atan2(s.vy, s.vx);

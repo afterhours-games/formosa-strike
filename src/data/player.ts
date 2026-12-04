@@ -12,7 +12,7 @@ export const PLAYER = {
   /** 判定框佔機體圖案的比例（企畫書 4.2：約 80%） */
   hitboxScale: 0.8,
   /** 被擊中後的無敵時間（秒） */
-  invulnSeconds: 1.5,
+  invulnSeconds: 1.0,
   /** 開場的無敵時間（秒） */
   startInvulnSeconds: 1.0,
   /** 撞到敵機扣的血量 */

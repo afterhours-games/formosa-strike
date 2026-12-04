@@ -8,8 +8,10 @@ export interface AIContext {
   playerX: number;
   playerY: number;
   playerAlive: boolean;
-  /** 難度的敵彈速度倍率 */
+  /** 敵彈速度倍率（難度 × 關卡進度） */
   bulletSpeedMul: number;
+  /** 開火頻率倍率：2 代表射擊間隔減半（關卡進度） */
+  fireRateMul: number;
   fire(x: number, y: number, angle: number, speed: number): void;
 }
 
@@ -101,7 +103,7 @@ function tryFire(e: Enemy, f: FirePattern, dt: number, c: AIContext): void {
     const angle = base + (i - (f.count - 1) / 2) * f.spread;
     c.fire(muzzleX, muzzleY, angle, f.bulletSpeed * c.bulletSpeedMul);
   }
-  e.fireTimer = f.interval * rand(0.85, 1.15);
+  e.fireTimer = (f.interval * rand(0.85, 1.15)) / c.fireRateMul;
 }
 
 function isOffscreen(e: Enemy): boolean {

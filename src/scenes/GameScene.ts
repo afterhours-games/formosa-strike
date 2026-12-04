@@ -2,13 +2,14 @@ import { FONT, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import type { Game } from '../core/Game';
 import { Pool } from '../core/pool';
 import { lerp, rand } from '../core/random';
-import { DIFFICULTY } from '../data/difficulty';
+import { DIFFICULTY, STAGE_RAMP } from '../data/difficulty';
 import { ITEM } from '../data/items';
 import { STAGE_1 } from '../data/stages/stage1';
 import type { StageDef } from '../data/stages/types';
 import type { SpawnOrder } from '../data/waves';
 import {
   BOMB,
+  HITS_GROUND,
   MAX_MAIN_LEVEL,
   MAX_SUB_LEVEL,
   MISSILE,
@@ -108,6 +109,7 @@ export class GameScene implements Scene {
       playerY: this.player.y,
       playerAlive: true,
       bulletSpeedMul: this.diff.bulletSpeed,
+      fireRateMul: 1,
       fire: (x, y, angle, speed) => this.fireEnemyBullet(x, y, angle, speed),
     };
     this.weaponHooks = {
@@ -141,6 +143,10 @@ export class GameScene implements Scene {
     this.ai.playerX = p.x;
     this.ai.playerY = p.y;
     this.ai.playerAlive = p.alive;
+    // 關卡越後面，敵彈越快、開火越頻繁
+    const progress = this.stage.progress;
+    this.ai.bulletSpeedMul = this.diff.bulletSpeed * (1 + STAGE_RAMP.bulletSpeed * progress);
+    this.ai.fireRateMul = 1 + STAGE_RAMP.fireRate * progress;
     for (const e of this.enemies.items) updateEnemy(e, dt, this.ai);
 
     this.weapons.updateShots(this.enemies.items, dt);
@@ -248,6 +254,7 @@ export class GameScene implements Scene {
       if (s.dead) continue;
       for (const e of this.enemies.items) {
         if (e.dead || e.y + e.h / 2 < 0) continue; // 還沒進畫面的打不到
+        if (e.def.ground && !HITS_GROUND[s.kind]) continue; // 主武器從地面敵人上方飛過
         if (boxesOverlap(s.x, s.y, s.w, s.h, e.x, e.y, e.w, e.h)) {
           s.dead = true;
           spawnSparks(this.particles, s.x, s.y - s.h / 2);

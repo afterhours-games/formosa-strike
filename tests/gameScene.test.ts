@@ -174,4 +174,44 @@ describe('GameScene 模擬', () => {
     s.damageEnemy(s.enemies.items[0], 999, false);
     expect(s.wrecks.count).toBe(0);
   });
+
+  it('散射砲子彈從地面敵人上方飛過，對地飛彈打得到', () => {
+    const game = fakeGame();
+    const scene = new GameScene(game as unknown as Game, empty);
+    const s = scene as unknown as Internals & {
+      enemies: { items: { x: number; y: number; hp: number; fireTimer: number }[] };
+      player: { sub: string | null; subLevel: number };
+    };
+    s.spawnEnemy({ delay: 0, enemy: 'turret', x: 180 });
+    const turret = s.enemies.items[0]!;
+    const hold = () => {
+      turret.y = 300;
+      turret.fireTimer = 99;
+    };
+    for (let i = 0; i < 60; i++) {
+      hold();
+      scene.update(1 / 60);
+    }
+    expect(turret.hp).toBe(10);
+
+    s.player.sub = 'missile';
+    s.player.subLevel = 1;
+    for (let i = 0; i < 60; i++) {
+      hold();
+      scene.update(1 / 60);
+    }
+    expect(turret.hp).toBeLessThan(10);
+  });
+
+  it('關卡越後面，敵彈越快、開火越頻繁', () => {
+    const game = fakeGame();
+    const scene = new GameScene(game as unknown as Game, empty);
+    const s = scene as unknown as { ai: { bulletSpeedMul: number; fireRateMul: number }; stage: { time: number } };
+    scene.update(1 / 60);
+    const start = { ...s.ai };
+    s.stage.time = 999;
+    scene.update(1 / 60);
+    expect(s.ai.bulletSpeedMul).toBeCloseTo(start.bulletSpeedMul * 1.3);
+    expect(s.ai.fireRateMul).toBeCloseTo(1.3);
+  });
 });

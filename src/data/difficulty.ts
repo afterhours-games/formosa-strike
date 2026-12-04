@@ -9,6 +9,15 @@ export interface DifficultySettings {
   continues: number;
 }
 
+/**
+ * 同一關內的難度遞增（企畫書 4.7）：依關卡進度（0 = 開場、1 = 關底）線性提高。
+ * 例如 bulletSpeed 0.3 代表關底的敵彈比開場快 30%；fireRate 0.3 代表開火頻率高 30%。
+ */
+export const STAGE_RAMP = {
+  bulletSpeed: 0.3,
+  fireRate: 0.3,
+} as const;
+
 /** 難度設定（企畫書 4.7）。M1 先固定使用 normal。 */
 export const DIFFICULTY: Record<Difficulty, DifficultySettings> = {
   easy: { bulletSpeed: 0.8, maxHp: 7, continues: 5 },
