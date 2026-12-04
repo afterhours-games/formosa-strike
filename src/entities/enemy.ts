@@ -16,6 +16,8 @@ export interface Enemy {
   /** 出場後經過的時間（秒） */
   age: number;
   fireTimer: number;
+  /** 瞄準角度（弧度）：砲管朝向 */
+  aim: number;
   /** 被擊中閃白的剩餘時間 */
   flash: number;
   /** 判定框（目前等於圖案大小） */
@@ -45,6 +47,7 @@ export function createEnemy(): Enemy {
     hp: 0,
     age: 0,
     fireTimer: 0,
+    aim: Math.PI / 2,
     flash: 0,
     w: 0,
     h: 0,
@@ -73,6 +76,7 @@ export function resetEnemy(e: Enemy, order: SpawnOrder): void {
   e.hp = def.hp;
   e.age = 0;
   e.fireTimer = def.fire ? rand(def.fire.firstDelay[0], def.fire.firstDelay[1]) : 0;
+  e.aim = Math.PI / 2;
   e.flash = 0;
   e.w = size.w;
   e.h = size.h;

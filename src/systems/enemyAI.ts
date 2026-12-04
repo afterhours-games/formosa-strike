@@ -1,4 +1,4 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { GAME_HEIGHT, GAME_WIDTH, GROUND_SCROLL_SPEED } from '../config';
 import { clamp, rand } from '../core/random';
 import type { FirePattern } from '../data/enemies';
 import type { Enemy } from '../entities/enemy';
@@ -49,7 +49,13 @@ export function updateEnemy(e: Enemy, dt: number, c: AIContext): void {
     case 'hover':
       updateHover(e, dt);
       break;
+    case 'ground':
+      e.y += (GROUND_SCROLL_SPEED + speed) * dt;
+      break;
   }
+
+  // 有砲管的敵人：砲管一直對著玩家
+  if (e.def.barrel && c.playerAlive) e.aim = Math.atan2(c.playerY - e.y, c.playerX - e.x);
 
   if (e.def.fire && c.playerAlive) tryFire(e, e.def.fire, dt, c);
 
@@ -87,10 +93,13 @@ function tryFire(e: Enemy, f: FirePattern, dt: number, c: AIContext): void {
   }
 
   const base = Math.atan2(c.playerY - e.y, c.playerX - e.x);
-  const muzzleY = e.y + e.h * 0.25;
+  // 有砲管的從砲口發射，其他從機身下緣
+  const barrel = e.def.barrel;
+  const muzzleX = barrel ? e.x + Math.cos(base) * barrel : e.x;
+  const muzzleY = barrel ? e.y + Math.sin(base) * barrel : e.y + e.h * 0.25;
   for (let i = 0; i < f.count; i++) {
     const angle = base + (i - (f.count - 1) / 2) * f.spread;
-    c.fire(e.x, muzzleY, angle, f.bulletSpeed * c.bulletSpeedMul);
+    c.fire(muzzleX, muzzleY, angle, f.bulletSpeed * c.bulletSpeedMul);
   }
   e.fireTimer = f.interval * rand(0.85, 1.15);
 }

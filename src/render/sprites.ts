@@ -5,6 +5,10 @@ interface BuiltSprite {
   image: HTMLCanvasElement;
   /** 被擊中時閃白用的全白剪影 */
   flash: HTMLCanvasElement;
+  /** 空中物體投在地面的影子 */
+  shadow: HTMLCanvasElement;
+  /** 地面敵人被擊毀後的殘骸（燒焦的深灰色） */
+  wreck: HTMLCanvasElement;
   w: number;
   h: number;
 }
@@ -35,7 +39,11 @@ export function getSprite(id: SpriteId): BuiltSprite {
     const def = SPRITES[id];
     const image = paint(def, (ch) => PALETTE[ch]);
     const flash = paint(def, (ch) => (ch === '.' ? undefined : '#ffffff'));
-    built = { image, flash, w: image.width, h: image.height };
+    const shadow = paint(def, (ch) => (ch === '.' ? undefined : 'rgba(5, 6, 14, 0.4)'));
+    const wreck = paint(def, (ch) =>
+      ch === '.' ? undefined : ch === 'R' ? '#6a2a1c' : ch === 'K' || ch === 'N' ? '#17181f' : '#30313b',
+    );
+    built = { image, flash, shadow, wreck, w: image.width, h: image.height };
     cache.set(id, built);
   }
   return built;
@@ -51,6 +59,18 @@ export function drawSprite(
 ): void {
   const s = getSprite(id);
   ctx.drawImage(flash ? s.flash : s.image, Math.round(x - s.w / 2), Math.round(y - s.h / 2));
+}
+
+/** 影子：畫在物體右下方，讓空中的東西看起來浮在地面上 */
+export function drawShadow(ctx: CanvasRenderingContext2D, id: SpriteId, x: number, y: number): void {
+  const s = getSprite(id);
+  ctx.drawImage(s.shadow, Math.round(x - s.w / 2 + 8), Math.round(y - s.h / 2 + 14));
+}
+
+/** 殘骸 */
+export function drawWreck(ctx: CanvasRenderingContext2D, id: SpriteId, x: number, y: number): void {
+  const s = getSprite(id);
+  ctx.drawImage(s.wreck, Math.round(x - s.w / 2), Math.round(y - s.h / 2));
 }
 
 export type ItemIcon = MainWeaponId | SubWeaponId | 'bomb' | 'heal';

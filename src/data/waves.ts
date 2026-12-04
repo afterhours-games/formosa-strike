@@ -61,6 +61,21 @@ export const single =
   (enemy: EnemyId, x: number): WaveFactory =>
   () => [{ delay: 0, enemy, x }];
 
+// ── 地面敵人 ──
+// 參考位置：人行道 x≈82／278，屋頂 x≈40／320，馬路車道 x≈115、155、205、245
+
+/** 路邊砲台 */
+export const turret = (x: number): WaveFactory => single('turret', x);
+
+/** 地面戰車 */
+export const tank = (x: number): WaveFactory => single('tank', x);
+
+/** 機車群：同一條車道一台接一台 */
+export const scooters =
+  (x: number, n = 5): WaveFactory =>
+  () =>
+    range(n).map((i): SpawnOrder => ({ delay: i * 0.35, enemy: 'scooter', x }));
+
 /** 同時出好幾組編隊 */
 export const together =
   (...waves: WaveFactory[]): WaveFactory =>

@@ -1,4 +1,4 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { GAME_HEIGHT, GAME_WIDTH, GROUND_SCROLL_SPEED } from '../config';
 import { hash01, lerp } from '../core/random';
 
 /**
@@ -6,7 +6,6 @@ import { hash01, lerp } from '../core/random';
  * 用簡單色塊即時畫出；第 1 關正式美術在 M3 製作。
  * 街景以「段」為單位，每段的樣子由段編號決定，所以每次都一樣。
  */
-const SCROLL_SPEED = 40; // px/秒（地面捲動速度）
 const SEG = 80; // 每段高度
 
 const ROAD_L = 92;
@@ -22,7 +21,7 @@ export class StreetBackground {
 
   update(dt: number): void {
     this.prevScroll = this.scroll;
-    this.scroll += SCROLL_SPEED * dt;
+    this.scroll += GROUND_SCROLL_SPEED * dt;
   }
 
   render(ctx: CanvasRenderingContext2D, alpha: number): void {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Game } from '../src/core/Game';
 import type { StageDef } from '../src/data/stages/types';
-import { single } from '../src/data/waves';
+import { single, type SpawnOrder } from '../src/data/waves';
 import { GameScene } from '../src/scenes/GameScene';
 
 /** 不用畫面的假 Game：只提供 GameScene 會用到的輸入介面 */
@@ -43,6 +43,9 @@ type Internals = {
   enemyBullets: { count: number };
   items: { count: number };
   stage: { cleared: boolean };
+  wrecks: { count: number; items: { y: number }[] };
+  spawnEnemy(order: SpawnOrder): void;
+  damageEnemy(e: unknown, amount: number, flash: boolean): void;
 };
 
 function run(scene: GameScene, ticks: number, until?: () => boolean): void {
@@ -126,5 +129,49 @@ describe('GameScene 模擬', () => {
     game.press('Enter');
     scene.update(1 / 60);
     expect(game.scenes).toHaveLength(1);
+  });
+
+  /** 沒有任何敵人的關卡：測試時自己放敵人 */
+  const empty: StageDef = { number: 1, name: 'stage1Name', end: 999, timeline: [], random: [] };
+
+  it('地面敵人疊在玩家身上也不會撞傷玩家', () => {
+    const game = fakeGame();
+    const scene = new GameScene(game as unknown as Game, empty);
+    const s = scene as unknown as Internals & { enemies: { items: { x: number; y: number; fireTimer: number }[] } };
+    s.spawnEnemy({ delay: 0, enemy: 'tank', x: s.player.x });
+    const tank = s.enemies.items[0]!;
+    for (let i = 0; i < 30; i++) {
+      tank.x = s.player.x;
+      tank.y = (s.player as unknown as { y: number }).y;
+      tank.fireTimer = 99;
+      scene.update(1 / 60);
+    }
+    expect(s.player.hp).toBe(5);
+  });
+
+  it('擊毀地面敵人會留下殘骸，殘骸跟著背景捲走', () => {
+    const game = fakeGame();
+    const scene = new GameScene(game as unknown as Game, empty);
+    const s = scene as unknown as Internals & { enemies: { items: { y: number }[] } };
+    s.spawnEnemy({ delay: 0, enemy: 'turret', x: 82 });
+    const turret = s.enemies.items[0]!;
+    turret.y = 200;
+    s.damageEnemy(turret, 999, false);
+    expect(s.wrecks.count).toBe(1);
+    const y0 = s.wrecks.items[0]!.y;
+    run(scene, 60);
+    expect(s.wrecks.items[0]!.y).toBeGreaterThan(y0 + 30);
+    run(scene, 60 * 15);
+    expect(s.wrecks.count).toBe(0);
+  });
+
+  it('擊毀空中敵人不會留下殘骸', () => {
+    const game = fakeGame();
+    const scene = new GameScene(game as unknown as Game, empty);
+    const s = scene as unknown as Internals & { enemies: { items: { y: number }[] } };
+    s.spawnEnemy({ delay: 0, enemy: 'drone', x: 180 });
+    s.enemies.items[0]!.y = 200;
+    s.damageEnemy(s.enemies.items[0], 999, false);
+    expect(s.wrecks.count).toBe(0);
   });
 });

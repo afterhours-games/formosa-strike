@@ -3,7 +3,16 @@
  * scale 是放大倍率：2 代表每格畫成 2×2 個邏輯像素。
  * 之後換成正式圖片素材時，只要改 sprites.ts 的載入方式，遊戲邏輯不用動。
  */
-export type SpriteId = 'player' | 'option' | 'drone' | 'swooper' | 'gunship' | 'carrier';
+export type SpriteId =
+  | 'player'
+  | 'option'
+  | 'drone'
+  | 'swooper'
+  | 'gunship'
+  | 'carrier'
+  | 'turret'
+  | 'tank'
+  | 'scooter';
 
 export interface SpriteDef {
   rows: readonly string[];
@@ -21,6 +30,10 @@ export const PALETTE: Readonly<Record<string, string>> = {
   R: '#ff4040', // 紅（敵人感測器）
   O: '#ff9a3c', // 橘
   Y: '#ffd23c', // 黃（補給機條紋、僚機）
+  // 地面敵人用霧面的軍綠、土色，跟空中敵人的金屬灰區分
+  M: '#5d6b3a', // 軍綠
+  N: '#3c4526', // 深軍綠
+  L: '#9a8458', // 土黃
 };
 
 export const SPRITES: Record<SpriteId, SpriteDef> = {
@@ -119,6 +132,62 @@ export const SPRITES: Record<SpriteId, SpriteDef> = {
       '....KGRGK....',
       '.....KGK.....',
       '......K......',
+    ],
+  },
+
+  // ── 地面敵人（跟著背景捲動，不會撞到玩家；砲管另外畫，會轉向玩家） ──
+
+  // 路邊砲台：固定在人行道或屋頂上
+  turret: {
+    scale: 2,
+    rows: [
+      '..NNNNNNN..',
+      '.NMMMMMMMN.',
+      'NMMLLLLLMMN',
+      'NMLNNNNNLMN',
+      'NMLNKKKNLMN',
+      'NMLNKRKNLMN',
+      'NMLNKKKNLMN',
+      'NMLNNNNNLMN',
+      'NMMLLLLLMMN',
+      '.NMMMMMMMN.',
+      '..NNNNNNN..',
+    ],
+  },
+  // 地面戰車：沿著馬路慢慢開
+  tank: {
+    scale: 2,
+    rows: [
+      'KK.........KK',
+      'KGNNNNNNNNNGK',
+      'KGNMMMMMMMNGK',
+      'KKNMLLLLLMNKK',
+      'KGNMLNNNLMNGK',
+      'KGNMLNRNLMNGK',
+      'KKNMLNNNLMNKK',
+      'KGNMLLLLLMNGK',
+      'KGNMMMMMMMNGK',
+      'KKNMMMMMMMNKK',
+      'KGNNNNNNNNNGK',
+      'KGNMMMMMMMNGK',
+      'KKNNNNNNNNNKK',
+      'KK.........KK',
+    ],
+  },
+  // 改裝機車：成群在馬路上狂飆，不會開火
+  scooter: {
+    scale: 2,
+    rows: [
+      '...K...',
+      '..KGK..',
+      '.LLLLL.',
+      'LMMRMML',
+      '.LMMML.',
+      '..MNM..',
+      '..MNM..',
+      '.LMMML.',
+      '..KGK..',
+      '...K...',
     ],
   },
 };

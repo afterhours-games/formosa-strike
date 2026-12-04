@@ -24,11 +24,12 @@ import {
 import { createEnemy, resetEnemy, type Enemy } from '../entities/enemy';
 import { createItem, type Item } from '../entities/item';
 import { createPlayer, movePlayer, PLAYER_HITBOX, type Player } from '../entities/player';
+import { createWreck, spawnWreck, updateWrecks, type Wreck } from '../entities/wreck';
 import { t } from '../i18n';
 import { StreetBackground } from '../render/background';
 import { BOMB_BUTTON, renderBombButton, renderHud } from '../render/hud';
 import { spriteSize } from '../render/spriteData';
-import { drawSprite, getEnemyBulletSprite, getItemSprite } from '../render/sprites';
+import { drawShadow, drawSprite, drawWreck, getEnemyBulletSprite, getItemSprite } from '../render/sprites';
 import { BombSystem, type BombHooks } from '../systems/bomb';
 import { boxesOverlap, circleBoxOverlap } from '../systems/collision';
 import { updateEnemy, type AIContext } from '../systems/enemyAI';
@@ -76,6 +77,7 @@ export class GameScene implements Scene {
   private readonly enemies = new Pool<Enemy>(createEnemy);
   private readonly items = new Pool<Item>(createItem);
   private readonly particles = new Pool<Particle>(createParticle);
+  private readonly wrecks = new Pool<Wreck>(createWreck);
   private readonly popups = new Pool<Popup>(createPopup);
   private readonly weapons: WeaponSystem;
   private readonly bomb = new BombSystem();
@@ -152,6 +154,7 @@ export class GameScene implements Scene {
 
     this.bomb.update(dt, this.enemies.items, this.enemyBullets.items, this.bombHooks);
     updateItems(this.items, dt);
+    updateWrecks(this.wrecks, dt);
     this.handleCollisions();
     updateParticles(this.particles, dt);
     updatePopups(this.popups, dt);
@@ -161,6 +164,7 @@ export class GameScene implements Scene {
     this.enemyBullets.sweep();
     this.items.sweep();
     this.particles.sweep();
+    this.wrecks.sweep();
     this.popups.sweep();
 
     if (this.shake > 0) this.shake -= dt;
@@ -277,9 +281,9 @@ export class GameScene implements Scene {
       }
     }
 
-    // 敵機撞到玩家（敵機判定也縮小一點，擦身而過不算）
+    // 敵機撞到玩家（敵機判定也縮小一點，擦身而過不算）；地面敵人在玩家下方，撞不到
     for (const e of this.enemies.items) {
-      if (e.dead) continue;
+      if (e.dead || e.def.ground) continue;
       if (boxesOverlap(p.x, p.y, PLAYER_HITBOX.w, PLAYER_HITBOX.h, e.x, e.y, e.w * 0.8, e.h * 0.8)) {
         this.damageEnemy(e, RAM_DAMAGE, true);
         this.damagePlayer(PLAYER.bodyHitDamage);
@@ -306,6 +310,7 @@ export class GameScene implements Scene {
     e.dead = true;
     this.score += e.def.score;
     spawnExplosion(this.particles, e.x, e.y, e.def.big ? 3 : 1);
+    if (e.def.ground) spawnWreck(this.wrecks, e.def.sprite, e.x, e.y, e.h);
     if (e.def.big) this.shake = Math.max(this.shake, 0.3);
     const drop = rollDrop(e.def);
     if (drop) spawnItem(this.items, drop, e.x, e.y);
@@ -332,10 +337,15 @@ export class GameScene implements Scene {
       ctx.translate(Math.round(rand(-m, m)), Math.round(rand(-m, m)));
     }
 
+    // 由下往上：地面 → 地面敵人 → 空中物體的影子 → 空中敵人
     this.bg.render(ctx, alpha);
-
+    this.renderWrecks(ctx, alpha);
     for (const e of this.enemies.items) {
-      drawSprite(ctx, e.def.sprite, lerp(e.px, e.x, alpha), lerp(e.py, e.y, alpha), e.flash > 0);
+      if (e.def.ground) this.renderEnemy(ctx, e, alpha);
+    }
+    this.renderShadows(ctx, alpha);
+    for (const e of this.enemies.items) {
+      if (!e.def.ground) this.renderEnemy(ctx, e, alpha);
     }
 
     this.renderBeam(ctx);
@@ -371,6 +381,54 @@ export class GameScene implements Scene {
     if (this.time < INTRO_SECONDS) this.renderStageIntro(ctx);
     if (!p.alive) this.renderGameOver(ctx);
     else if (this.stage.cleared) this.renderStageClear(ctx);
+  }
+
+  private renderEnemy(ctx: CanvasRenderingContext2D, e: Enemy, alpha: number): void {
+    const x = lerp(e.px, e.x, alpha);
+    const y = lerp(e.py, e.y, alpha);
+    drawSprite(ctx, e.def.sprite, x, y, e.flash > 0);
+    const barrel = e.def.barrel;
+    if (!barrel) return;
+    // 砲管：深色外框 + 金屬灰，從中心指向瞄準方向
+    const ex = x + Math.cos(e.aim) * barrel;
+    const ey = y + Math.sin(e.aim) * barrel;
+    ctx.lineCap = 'square';
+    ctx.strokeStyle = '#17181f';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+    ctx.strokeStyle = e.flash > 0 ? '#ffffff' : '#8a8fa3';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+  }
+
+  /** 殘骸：前 3 秒會冒煙 */
+  private renderWrecks(ctx: CanvasRenderingContext2D, alpha: number): void {
+    for (const w of this.wrecks.items) {
+      const y = lerp(w.py, w.y, alpha);
+      drawWreck(ctx, w.sprite, w.x, y);
+      if (w.age < 3 && Math.floor(w.age * 8) % 2 === 0) {
+        const rise = (w.age * 14) % 10;
+        ctx.fillStyle = 'rgba(120, 122, 135, 0.55)';
+        ctx.fillRect(Math.round(w.x - 3), Math.round(y - 4 - rise), 4, 4);
+        ctx.fillRect(Math.round(w.x + 2), Math.round(y - 8 - rise), 3, 3);
+      }
+    }
+  }
+
+  /** 空中敵人、僚機、玩家投在地面的影子 */
+  private renderShadows(ctx: CanvasRenderingContext2D, alpha: number): void {
+    for (const e of this.enemies.items) {
+      if (!e.def.ground) drawShadow(ctx, e.def.sprite, lerp(e.px, e.x, alpha), lerp(e.py, e.y, alpha));
+    }
+    for (const o of this.weapons.options) {
+      drawShadow(ctx, 'option', lerp(o.px, o.x, alpha), lerp(o.py, o.y, alpha));
+    }
+    const p = this.player;
+    if (p.alive) drawShadow(ctx, 'player', lerp(p.px, p.x, alpha), lerp(p.py, p.y, alpha));
   }
 
   private renderBeam(ctx: CanvasRenderingContext2D): void {
@@ -509,6 +567,6 @@ export class GameScene implements Scene {
 
   debugText(): string {
     const st = this.stage;
-    return `T${Math.floor(st.time)}${st.holding ? ' BOSS' : ''} E${this.enemies.count} S${this.shots.count} EB${this.enemyBullets.count} I${this.items.count} P${this.particles.count}`;
+    return `T${Math.floor(st.time)}${st.holding ? ' BOSS' : ''} E${this.enemies.count} S${this.shots.count} EB${this.enemyBullets.count} I${this.items.count} P${this.particles.count} W${this.wrecks.count}`;
   }
 }
