@@ -2,8 +2,8 @@
 export interface Scene {
   /** 固定步長的邏輯更新。 */
   update(dt: number): void;
-  /** 繪圖；alpha 是兩次邏輯更新之間的內插比例。 */
+  /** 繪圖；alpha 是兩次邏輯更新之間的內插比例（0–1），用來讓高刷新率螢幕更平滑。 */
   render(ctx: CanvasRenderingContext2D, alpha: number): void;
-  /** 指標（手指或滑鼠）按下，座標為遊戲邏輯座標。 */
-  onPointerDown?(x: number, y: number): void;
+  /** 除錯資訊（顯示在畫面左下角） */
+  debugText?(): string;
 }

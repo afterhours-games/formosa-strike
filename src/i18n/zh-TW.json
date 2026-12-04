@@ -1,6 +1,13 @@
 {
   "title": "福爾摩沙空戰",
   "subtitle": "FORMOSA STRIKE",
+  "tapToStart": "點擊畫面開始",
+  "pressToStart": "按 Enter 或點擊開始",
+  "hintTouch": "在畫面任意位置拖曳來移動戰機",
+  "hintDesktop": "方向鍵／WASD 或滑鼠移動　Shift 慢速",
+  "gameOver": "GAME OVER",
+  "score": "分數",
+  "tapToRetry": "點擊重新開始",
   "rotate": "請將手機轉回直向",
   "updateAvailable": "有新版本",
   "update": "更新"

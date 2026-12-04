@@ -9,6 +9,9 @@ export const TICK_SECONDS = 1 / TICK_RATE;
 /** 一幀最多補跑幾次邏輯更新；超過就丟棄，避免卡頓後「瞬間快轉」。 */
 export const MAX_TICKS_PER_FRAME = 5;
 
+/** 畫面文字使用的字型（優先使用各平台的繁中字型） */
+export const FONT = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif';
+
 /** 畫面配色（之後換成正式素材時可集中調整）。 */
 export const COLORS = {
   background: '#0b0d1a',

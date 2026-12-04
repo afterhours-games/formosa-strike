@@ -1,6 +1,5 @@
 import { load, save } from '../core/storage';
-
-export type Difficulty = 'easy' | 'normal' | 'hard';
+import type { Difficulty } from '../data/difficulty';
 
 export interface ScoreEntry {
   name: string;

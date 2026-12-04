@@ -1,6 +1,13 @@
 {
   "title": "Formosa Strike",
   "subtitle": "FORMOSA STRIKE",
+  "tapToStart": "Tap to start",
+  "pressToStart": "Press Enter or click to start",
+  "hintTouch": "Drag anywhere on the screen to move",
+  "hintDesktop": "Arrows / WASD or mouse to move  Shift: slow",
+  "gameOver": "GAME OVER",
+  "score": "SCORE",
+  "tapToRetry": "Tap to retry",
   "rotate": "Please rotate your device to portrait",
   "updateAvailable": "A new version is available",
   "update": "Update"
