@@ -1,0 +1,21 @@
+{
+  "name": "g-air",
+  "private": true,
+  "version": "0.0.1",
+  "description": "福爾摩沙空戰 Formosa Strike — 縱向捲軸射擊網頁遊戲",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}
