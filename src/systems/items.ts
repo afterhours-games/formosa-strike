@@ -89,8 +89,8 @@ const NAME: Record<MainWeaponId | SubWeaponId, TextKey> = {
 
 /**
  * 撿到道具（企畫書 4.4、4.5）：
- * - 武器：同色升級；不同色換武器，保留等級
- * - 副武器：同種升級；不同種換副武器，保留等級；第一次撿到為 Lv1
+ * - 武器：同色升級；不同色換武器，等級重新從 Lv1 開始
+ * - 副武器：同種升級；不同種換副武器，等級重新從 Lv1 開始；第一次撿到為 Lv1
  * - 炸彈、補血：+1；已經滿了就改成加分
  */
 export function applyItem(
@@ -105,6 +105,7 @@ export function applyItem(
       const w = variant as MainWeaponId;
       if (p.weapon !== w) {
         p.weapon = w;
+        p.level = 1;
         return { label: NAME[w], level: p.level, bonus: 0, color: colors[w] };
       }
       if (p.level < MAX_MAIN_LEVEL) {
@@ -115,11 +116,10 @@ export function applyItem(
     }
     case 'sub': {
       const s = variant as SubWeaponId;
-      if (p.sub === null) {
+      if (p.sub !== s) {
+        // 第一次撿到或換成不同副武器，都從 Lv1 開始
         p.sub = s;
         p.subLevel = 1;
-      } else if (p.sub !== s) {
-        p.sub = s;
       } else if (p.subLevel < MAX_SUB_LEVEL) {
         p.subLevel++;
       } else {

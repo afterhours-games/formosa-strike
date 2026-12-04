@@ -22,12 +22,21 @@ describe('撿武器道具', () => {
     expect(p.level).toBe(2);
   });
 
-  it('不同色換武器，保留等級', () => {
-    const { p } = pick('weapon', 'laser');
+  it('不同色換武器，等級從 Lv1 重新開始', () => {
+    const { p, apply } = pick('weapon', 'laser');
     p.level = 3;
-    applyItem(p, 'weapon', 'laser', WEAPON_COLORS);
+    const r = apply();
     expect(p.weapon).toBe('laser');
-    expect(p.level).toBe(3);
+    expect(p.level).toBe(1);
+    expect(r.level).toBe(1);
+  });
+
+  it('換武器後再撿同色才會升級', () => {
+    const { p, apply } = pick('weapon', 'laser');
+    p.level = 4;
+    apply();
+    apply();
+    expect([p.weapon, p.level]).toEqual(['laser', 2]);
   });
 
   it('滿級後改成加分', () => {
@@ -49,12 +58,12 @@ describe('撿副武器道具', () => {
     expect(p.subLevel).toBe(3);
   });
 
-  it('換副武器保留等級', () => {
+  it('換副武器，等級從 Lv1 重新開始', () => {
     const p = createPlayer(5);
     p.sub = 'missile';
     p.subLevel = 2;
     applyItem(p, 'sub', 'option', WEAPON_COLORS);
-    expect([p.sub, p.subLevel]).toEqual(['option', 2]);
+    expect([p.sub, p.subLevel]).toEqual(['option', 1]);
   });
 });
 
