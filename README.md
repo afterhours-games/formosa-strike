@@ -47,12 +47,11 @@ scripts/            工具腳本（例如產生圖示）
 - **固定步長更新**：遊戲邏輯每秒更新 60 次，不管螢幕是 60Hz 還是 120Hz，遊戲速度都一樣。
 - **切到背景或手機轉橫向時自動暫停**。
 
-## 部署到 GitHub Pages
+## 測試與發佈
 
-1. 在 GitHub 建立一個 repo，把程式推上去（`main` 分支）。
-2. 到 repo 的 **Settings → Pages**，**Source** 選 **GitHub Actions**。
-3. 之後每次推送到 `main`，就會自動測試、打包並部署。
-4. 網址：`https://<你的帳號>.github.io/<repo 名稱>/`
+- **目前都在本機測試**（`npm run dev`），GitHub repo 只用來存放程式碼。
+- 自動部署到 GitHub Pages 暫時沒有啟用；要分享給朋友時再加回部署設定。
+  打包時用環境變數 `BASE_PATH` 指定子路徑，例如 repo 名稱為 Taiden 時是 `/Taiden/`。
 
 ## 重新產生圖示
 
