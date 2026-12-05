@@ -11,8 +11,7 @@ const carrier = (x: number) => single('carrier', x);
  * 地面敵人位置：人行道 x≈82／278，屋頂 x≈40／320，車道 x≈115、155、205、245
  * 時間是「關卡時間」：Boss 戰時會暫停，所以實際遊玩約 5.5–6 分鐘。
  *
- * ⚠ 中 Boss「改造餐車」和大 Boss「巨型機械神轎」還沒做，暫時用武裝砲艇代替；
- *   Boss 系統完成後把下面標示「Boss 暫代」的兩行換掉就好。
+ * ⚠ 大 Boss「巨型機械神轎」還沒做，暫時用兩台武裝砲艇代替（標示「Boss 暫代」那一行）。
  */
 export const STAGE_1: StageDef = {
   number: 1,
@@ -65,7 +64,7 @@ export const STAGE_1: StageDef = {
     { at: 176, wave: carrier(180) },
 
     // ── 中 Boss ──
-    { at: 182, wave: gunship(180), hold: true }, // Boss 暫代：改造餐車
+    { at: 182, boss: 'foodCart' }, // 改造餐車
 
     // ── 後段：難度上升 ──
     { at: 186, wave: line() },

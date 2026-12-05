@@ -1,4 +1,5 @@
 import { rand } from '../core/random';
+import type { BossRuntime } from '../systems/boss';
 import { ENEMIES, type Behavior, type EnemyDef } from '../data/enemies';
 import type { SpawnOrder } from '../data/waves';
 import { spriteSize } from '../render/spriteData';
@@ -31,6 +32,8 @@ export interface Enemy {
   /** hover 用：0 進場、1 停留、2 離開 */
   state: 0 | 1 | 2;
   stateTime: number;
+  /** Boss 的核心或部位才有：屬於哪一隻 Boss */
+  boss: BossRuntime | null;
   dead: boolean;
 }
 
@@ -57,13 +60,18 @@ export function createEnemy(): Enemy {
     dir: 1,
     state: 0,
     stateTime: 0,
+    boss: null,
     dead: true,
   };
 }
 
 /** 依出怪指令重設敵人（從物件池拿出來的物件要把所有欄位設好）。 */
 export function resetEnemy(e: Enemy, order: SpawnOrder): void {
-  const def = ENEMIES[order.enemy];
+  setupEnemy(e, ENEMIES[order.enemy], order);
+}
+
+/** 用指定的敵人資料重設（Boss 的核心、部位用） */
+export function setupEnemy(e: Enemy, def: EnemyDef, order: Omit<SpawnOrder, 'enemy' | 'delay'>): void {
   const size = spriteSize(def.sprite);
   e.def = def;
   e.behavior = order.behavior ?? def.behavior;
@@ -86,4 +94,5 @@ export function resetEnemy(e: Enemy, order: SpawnOrder): void {
   e.dir = order.dir ?? 1;
   e.state = 0;
   e.stateTime = 0;
+  e.boss = null;
 }

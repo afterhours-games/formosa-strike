@@ -7,7 +7,8 @@ export type Behavior =
   | 'sine' // 左右擺動往下
   | 'swoop' // 往下俯衝後轉彎
   | 'hover' // 飛到定點停留，之後往上離開
-  | 'ground'; // 地面：跟著背景捲動，再加上自己的速度往下開
+  | 'ground' // 地面：跟著背景捲動，再加上自己的速度往下開
+  | 'boss'; // Boss 的核心／部位：位置由 Boss 系統控制
 
 export interface FirePattern {
   /** 兩次射擊的間隔（秒，實際會有 ±15% 隨機） */

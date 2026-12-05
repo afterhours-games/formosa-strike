@@ -1,9 +1,11 @@
 import { pick, rand } from '../core/random';
+import type { BossId } from '../data/bosses';
 import type { StageDef } from '../data/stages/types';
 import type { SpawnOrder, WaveFactory } from '../data/waves';
 
 export interface StageHooks {
   spawn: (order: SpawnOrder) => void;
+  spawnBoss: (id: BossId) => void;
   /** 場上還有沒有大型敵人（Boss 暫停用） */
   bigEnemyAlive: () => boolean;
   /** 場上敵人數量（過關判定用） */
@@ -14,7 +16,7 @@ export interface StageHooks {
  * 依關卡資料出怪（企畫書 5.2）：
  * - 固定時間軸：到時間就出那一波
  * - 隨機池：在指定的時段內，每隔一段時間抽一組小編隊
- * - Boss（hold）：出場後暫停關卡時間，等大型敵人都不在了才繼續
+ * - Boss（boss 或 hold）：出場後暫停關卡時間，等大型敵人（含 Boss）都不在了才繼續
  * - 時間軸跑完、場上敵人清空 → cleared
  */
 export class StageRunner {
@@ -71,7 +73,7 @@ export class StageRunner {
   skipToNextBoss(): void {
     const timeline = this.stage.timeline;
     let i = this.next;
-    while (i < timeline.length && !timeline[i]!.hold) i++;
+    while (i < timeline.length && !timeline[i]!.hold && !timeline[i]!.boss) i++;
     const target = i < timeline.length ? timeline[i]!.at : this.stage.end;
     this.next = i;
     this.time = Math.max(this.time, target - 0.01);
@@ -85,8 +87,9 @@ export class StageRunner {
     while (this.next < timeline.length && timeline[this.next]!.at <= this.time) {
       const ev = timeline[this.next]!;
       this.next++;
-      this.enqueue(ev.wave);
-      if (ev.hold) {
+      if (ev.wave) this.enqueue(ev.wave);
+      if (ev.boss) this.hooks.spawnBoss(ev.boss);
+      if (ev.hold || ev.boss) {
         this.holding = true;
         return;
       }

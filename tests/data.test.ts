@@ -20,7 +20,7 @@ describe('像素圖資料', () => {
 
 describe('出怪資料', () => {
   it('每一波都只出現已定義的敵人，且從畫面範圍內出場', () => {
-    const factories = [...SMALL_WAVES, ...STAGE_1.timeline.map((ev) => ev.wave)];
+    const factories = [...SMALL_WAVES, ...STAGE_1.timeline.flatMap((ev) => (ev.wave ? [ev.wave] : []))];
     for (const factory of factories) {
       for (const order of factory()) {
         expect(ENEMIES[order.enemy]).toBeDefined();

@@ -12,7 +12,9 @@ export type SpriteId =
   | 'carrier'
   | 'turret'
   | 'tank'
-  | 'scooter';
+  | 'scooter'
+  | 'foodCart'
+  | 'cartGun';
 
 export interface SpriteDef {
   rows: readonly string[];
@@ -188,6 +190,44 @@ export const SPRITES: Record<SpriteId, SpriteDef> = {
       '.LMMML.',
       '..KGK..',
       '...K...',
+    ],
+  },
+
+  // ── Boss ──
+
+  // 中 Boss「改造餐車」：紅白條紋遮雨棚的攤車，底下裝了噴射引擎
+  foodCart: {
+    scale: 3,
+    rows: [
+      '....KKKKKKKKKKKK....',
+      '...KRWRWRWRWRWRWK...',
+      '..KRWRWRWRWRWRWRWK..',
+      '.KRWRWRWRWRWRWRWRWK.',
+      'KKKKKKKKKKKKKKKKKKKK',
+      'KGGGGGGGGGGGGGGGGGGK',
+      'KGYYYYKGGRRGGKYYYYGK',
+      'KGYOOYKGRRRRGKYOOYGK',
+      'KGYYYYKGGRRGGKYYYYGK',
+      'KGGGGGGGGGGGGGGGGGGK',
+      'KKKGGKKKKKKKKKKGGKKK',
+      '..KOOK........KOOK..',
+      '...OO..........OO...',
+    ],
+  },
+  // 改造餐車兩側的砲台（可破壞部位）
+  cartGun: {
+    scale: 2,
+    rows: [
+      '..KKKKK..',
+      '.KGGGGGK.',
+      'KGKRRRKGK',
+      'KGRRWRRGK',
+      'KGKRRRKGK',
+      '.KGGGGGK.',
+      '..KGGGK..',
+      '...KGK...',
+      '...KGK...',
+      '....K....',
     ],
   },
 };

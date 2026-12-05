@@ -2,6 +2,7 @@ import { FONT, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import type { Game } from '../core/Game';
 import { Pool } from '../core/pool';
 import { lerp, rand } from '../core/random';
+import { BOSSES } from '../data/bosses';
 import { DIFFICULTY, STAGE_RAMP } from '../data/difficulty';
 import { ITEM } from '../data/items';
 import { STAGE_1 } from '../data/stages/stage1';
@@ -22,16 +23,17 @@ import {
   type EnemyBullet,
   type PlayerShot,
 } from '../entities/bullet';
-import { createEnemy, resetEnemy, type Enemy } from '../entities/enemy';
+import { createEnemy, resetEnemy, setupEnemy, type Enemy } from '../entities/enemy';
 import { createItem, type Item } from '../entities/item';
 import { createPlayer, movePlayer, PLAYER_HITBOX, type Player } from '../entities/player';
 import { createWreck, spawnWreck, updateWrecks, type Wreck } from '../entities/wreck';
 import { t } from '../i18n';
 import { StreetBackground } from '../render/background';
-import { BOMB_BUTTON, renderBombButton, renderHud } from '../render/hud';
+import { BOMB_BUTTON, renderBombButton, renderBossBar, renderHud } from '../render/hud';
 import { spriteSize } from '../render/spriteData';
 import { drawShadow, drawSprite, drawWreck, getEnemyBulletSprite, getItemSprite } from '../render/sprites';
 import { BombSystem, type BombHooks } from '../systems/bomb';
+import { BossSystem } from '../systems/boss';
 import { boxesOverlap, circleBoxOverlap } from '../systems/collision';
 import { updateEnemy, type AIContext } from '../systems/enemyAI';
 import {
@@ -83,6 +85,7 @@ export class GameScene implements Scene {
   private readonly weapons: WeaponSystem;
   private readonly bomb = new BombSystem();
   private readonly stage: StageRunner;
+  private readonly bosses: BossSystem;
   private readonly bg = new StreetBackground();
   private readonly ai: AIContext;
   private readonly weaponHooks: WeaponHooks;
@@ -99,8 +102,22 @@ export class GameScene implements Scene {
   ) {
     this.player = createPlayer(this.diff.maxHp);
     this.weapons = new WeaponSystem(this.shots);
+    this.bosses = new BossSystem({
+      spawnPiece: (def, x) => {
+        const e = this.enemies.spawn();
+        setupEnemy(e, def, { x });
+        return e;
+      },
+      explode: (x, y, power) => spawnExplosion(this.particles, x, y, power),
+      phaseChanged: (b) => {
+        this.shake = Math.max(this.shake, 0.3);
+        b.core.flash = 0.2;
+      },
+      escaped: () => spawnPopup(this.popups, t('bossEscaped'), '#f4f1de', GAME_WIDTH / 2, 200),
+    });
     this.stage = new StageRunner(stage, {
       spawn: (order) => this.spawnEnemy(order),
+      spawnBoss: (id) => this.bosses.spawn(BOSSES[id]),
       bigEnemyAlive: () => this.enemies.items.some((e) => !e.dead && e.def.big === true),
       enemyCount: () => this.enemies.items.filter((e) => !e.dead).length,
     });
@@ -148,6 +165,7 @@ export class GameScene implements Scene {
     this.ai.bulletSpeedMul = this.diff.bulletSpeed * (1 + STAGE_RAMP.bulletSpeed * progress);
     this.ai.fireRateMul = 1 + STAGE_RAMP.fireRate * progress;
     for (const e of this.enemies.items) updateEnemy(e, dt, this.ai);
+    this.bosses.update(dt, this.ai);
 
     this.weapons.updateShots(this.enemies.items, dt);
     for (const b of this.enemyBullets.items) {
@@ -310,6 +328,8 @@ export class GameScene implements Scene {
 
   private damageEnemy(e: Enemy, amount: number, flash: boolean): void {
     if (e.dead) return;
+    // Boss 進場、撤退中，或核心還有護盾時打不動（子彈照樣被擋下）
+    if (e.boss && !this.bosses.canDamage(e)) return;
     e.hp -= amount;
     if (flash) e.flash = 0.05;
     if (e.hp > 0) return;
@@ -321,6 +341,22 @@ export class GameScene implements Scene {
     if (e.def.big) this.shake = Math.max(this.shake, 0.3);
     const drop = rollDrop(e.def);
     if (drop) spawnItem(this.items, drop, e.x, e.y);
+    if (e.boss) this.bossPieceDestroyed(e);
+  }
+
+  private bossPieceDestroyed(e: Enemy): void {
+    const b = e.boss!;
+    if (e === b.core) {
+      // 擊破：連續爆炸 + 大震動
+      for (let i = 0; i < 5; i++) {
+        spawnExplosion(this.particles, e.x + rand(-e.w / 2, e.w / 2), e.y + rand(-e.h / 2, e.h / 2), 2);
+      }
+      this.shake = 0.7;
+      spawnPopup(this.popups, `${t('bossDefeated')} +${e.def.score}`, '#ffb000', e.x, e.y - 30);
+    } else {
+      spawnPopup(this.popups, `+${e.def.score}`, '#ffb000', e.x, e.y - 12);
+    }
+    this.bosses.pieceDestroyed(e);
   }
 
   private damagePlayer(amount: number): void {
@@ -351,6 +387,7 @@ export class GameScene implements Scene {
       if (e.def.ground) this.renderEnemy(ctx, e, alpha);
     }
     this.renderShadows(ctx, alpha);
+    this.renderBrokenParts(ctx);
     for (const e of this.enemies.items) {
       if (!e.def.ground) this.renderEnemy(ctx, e, alpha);
     }
@@ -381,6 +418,11 @@ export class GameScene implements Scene {
 
     const p = this.player;
     renderHud(ctx, p, this.score, this.time);
+    const boss = this.bosses.boss;
+    if (boss) {
+      renderBossBar(ctx, t(boss.def.name), this.bosses.hpRatio(), boss.timeLeft, boss.def.phases);
+      if (boss.state === 'enter') this.renderWarning(ctx, t(boss.def.name));
+    }
     const input = this.game.input;
     if (input.touchDevice || input.lastDevice === 'touch') {
       renderBombButton(ctx, p.bombs, this.bomb.active);
@@ -393,7 +435,15 @@ export class GameScene implements Scene {
   private renderEnemy(ctx: CanvasRenderingContext2D, e: Enemy, alpha: number): void {
     const x = lerp(e.px, e.x, alpha);
     const y = lerp(e.py, e.y, alpha);
-    drawSprite(ctx, e.def.sprite, x, y, e.flash > 0);
+    if (e.boss && e.flash > 0) {
+      // Boss 一直被打，整隻閃白會看不清楚：只疊一層半透明白色
+      drawSprite(ctx, e.def.sprite, x, y);
+      ctx.globalAlpha = 0.45;
+      drawSprite(ctx, e.def.sprite, x, y, true);
+      ctx.globalAlpha = 1;
+    } else {
+      drawSprite(ctx, e.def.sprite, x, y, e.flash > 0);
+    }
     const barrel = e.def.barrel;
     if (!barrel) return;
     // 砲管：深色外框 + 金屬灰，從中心指向瞄準方向
@@ -410,6 +460,29 @@ export class GameScene implements Scene {
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.lineCap = 'butt';
+  }
+
+  /** Boss 被打掉的部位：還黏在 Boss 身上，畫成殘骸 */
+  private renderBrokenParts(ctx: CanvasRenderingContext2D): void {
+    const b = this.bosses.boss;
+    if (!b) return;
+    for (const p of b.parts) {
+      if (p.broken) drawWreck(ctx, p.def.sprite, b.core.x + p.def.offsetX, b.core.y + p.def.offsetY);
+    }
+  }
+
+  /** Boss 進場時的警告 */
+  private renderWarning(ctx: CanvasRenderingContext2D, name: string): void {
+    if (Math.floor(this.time * 4) % 2 === 0) return;
+    ctx.fillStyle = 'rgba(255, 64, 64, 0.25)';
+    ctx.fillRect(0, 300, GAME_WIDTH, 64);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ff4040';
+    ctx.font = `bold 30px ${FONT}`;
+    ctx.fillText(t('warning'), GAME_WIDTH / 2, 336);
+    ctx.fillStyle = '#f4f1de';
+    ctx.font = `bold 14px ${FONT}`;
+    ctx.fillText(name, GAME_WIDTH / 2, 356);
   }
 
   /** 殘骸：前 3 秒會冒煙 */

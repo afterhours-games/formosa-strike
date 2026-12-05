@@ -52,6 +52,7 @@ scripts/            工具腳本（例如產生圖示）
 第 1 關的出怪表在 [src/data/stages/stage1.ts](src/data/stages/stage1.ts)：
 
 - `timeline`：固定時間軸，`at` 是關卡時間（秒），`wave` 是要出的編隊（編隊在 `src/data/waves.ts`）。
+- `boss: 'foodCart'`：出 Boss，關卡時間暫停到 Boss 被擊破或撤退。Boss 的血量、階段、攻擊在 [src/data/bosses.ts](src/data/bosses.ts)。
 - `hold: true`：Boss 用，出場後關卡時間暫停，等大型敵人都不在了才繼續。
 - `random`：在 `from`–`to` 這段時間內，每隔 `every` 秒從隨機池抽一組小編隊。
 - `end`：關卡時間到這裡、場上敵人清空就過關。

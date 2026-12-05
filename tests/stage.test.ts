@@ -9,11 +9,16 @@ import { StageRunner } from '../src/systems/stage';
 function setup(stage: StageDef) {
   const spawned: { time: number; order: SpawnOrder }[] = [];
   const field = { big: false, count: 0 };
+  const bosses: string[] = [];
   const runner = new StageRunner(stage, {
     spawn: (order) => {
       spawned.push({ time: runner.time, order });
       // 跟真的場景一樣：大型敵人一出場就在場上
       if (ENEMIES[order.enemy].big) field.big = true;
+    },
+    spawnBoss: (id) => {
+      bosses.push(id);
+      field.big = true;
     },
     bigEnemyAlive: () => field.big,
     enemyCount: () => field.count,
@@ -21,7 +26,7 @@ function setup(stage: StageDef) {
   const run = (seconds: number) => {
     for (let i = 0; i < Math.round(seconds * 60); i++) runner.update(1 / 60);
   };
-  return { runner, spawned, field, run };
+  return { runner, spawned, field, bosses, run };
 }
 
 const tiny: StageDef = {
@@ -90,6 +95,19 @@ describe('關卡時間軸', () => {
     run(0.1);
     expect(spawned.map((s) => s.order.enemy)).toEqual(['gunship']);
   });
+
+  it('Boss 事件：出 Boss 並暫停時間軸，Boss 不在了才繼續', () => {
+    const withBoss: StageDef = { ...tiny, timeline: [{ at: 1, boss: 'foodCart' }, { at: 2, wave: single('drone', 100) }], random: [] };
+    const { runner, spawned, field, bosses, run } = setup(withBoss);
+    run(1.1);
+    expect(bosses).toEqual(['foodCart']);
+    run(5);
+    expect(runner.holding).toBe(true);
+    expect(spawned).toHaveLength(0);
+    field.big = false;
+    run(1.1);
+    expect(spawned.map((s) => s.order.enemy)).toEqual(['drone']);
+  });
 });
 
 describe('第 1 關資料', () => {
@@ -99,10 +117,14 @@ describe('第 1 關資料', () => {
     expect(times.at(-1)!).toBeLessThanOrEqual(STAGE_1.end);
   });
 
-  it('有中 Boss 和大 Boss 兩個暫停點，而且 Boss 波次裡有大型敵人', () => {
-    const holds = STAGE_1.timeline.filter((ev) => ev.hold);
-    expect(holds).toHaveLength(2);
-    for (const ev of holds) expect(ev.wave().some((o) => ENEMIES[o.enemy].big)).toBe(true);
+  it('有中 Boss（改造餐車）和大 Boss 兩個暫停點', () => {
+    const stops = STAGE_1.timeline.filter((ev) => ev.hold || ev.boss);
+    expect(stops).toHaveLength(2);
+    expect(stops[0]!.boss).toBe('foodCart');
+    // 還沒做好的大 Boss 用大型敵人暫代
+    for (const ev of stops) {
+      if (!ev.boss) expect(ev.wave!().some((o) => ENEMIES[o.enemy].big)).toBe(true);
+    }
   });
 
   it('關卡時間約 5–6 分鐘（企畫書：5–7 分鐘，含 Boss 戰）', () => {

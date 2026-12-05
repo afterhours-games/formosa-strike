@@ -54,6 +54,9 @@ export function updateEnemy(e: Enemy, dt: number, c: AIContext): void {
     case 'ground':
       e.y += (GROUND_SCROLL_SPEED + speed) * dt;
       break;
+    case 'boss':
+      // 位置和攻擊由 Boss 系統控制
+      break;
   }
 
   // 有砲管的敵人：砲管一直對著玩家

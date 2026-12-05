@@ -22,5 +22,9 @@
   "stage": "STAGE",
   "stage1Name": "Night Market",
   "stageClear": "STAGE CLEAR",
-  "tapToContinue": "Tap to continue"
+  "tapToContinue": "Tap to continue",
+  "bossFoodCart": "Armored Food Cart",
+  "warning": "WARNING",
+  "bossEscaped": "The boss got away",
+  "bossDefeated": "DESTROYED!"
 }

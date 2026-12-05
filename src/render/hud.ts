@@ -1,4 +1,5 @@
 import { FONT, GAME_WIDTH } from '../config';
+import type { BossPhase } from '../data/bosses';
 import { BOMB, WEAPON_COLORS } from '../data/weapons';
 import type { Player } from '../entities/player';
 
@@ -66,6 +67,35 @@ export function renderHud(ctx: CanvasRenderingContext2D, p: Player, score: numbe
   ctx.textAlign = 'right';
   ctx.font = 'bold 14px monospace';
   outlinedText(ctx, score.toString().padStart(8, '0'), GAME_WIDTH - 8, 19, '#f4f1de');
+}
+
+const BOSS_BAR = { x: 8, y: 60, w: GAME_WIDTH - 16, h: 6 } as const;
+
+/** Boss 血條：名稱、剩餘時間、血量（換階段的位置畫刻度） */
+export function renderBossBar(
+  ctx: CanvasRenderingContext2D,
+  name: string,
+  hpRatio: number,
+  timeLeft: number,
+  phases: readonly BossPhase[],
+): void {
+  const { x, y, w, h } = BOSS_BAR;
+  ctx.font = `bold 10px ${FONT}`;
+  ctx.textAlign = 'left';
+  outlinedText(ctx, name, x, y - 3, '#ff3c8e');
+  ctx.textAlign = 'right';
+  outlinedText(ctx, Math.ceil(timeLeft).toString(), x + w, y - 3, timeLeft <= 10 ? '#ff4040' : '#f4f1de');
+
+  ctx.fillStyle = '#15172a';
+  ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+  ctx.fillStyle = '#3b3f52';
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#ff3c8e';
+  ctx.fillRect(x, y, Math.round(w * hpRatio), h);
+  ctx.fillStyle = '#15172a';
+  for (const ph of phases) {
+    if (ph.hpBelow < 1) ctx.fillRect(x + Math.round(w * ph.hpBelow), y, 1, h);
+  }
 }
 
 /** 觸控用的炸彈按鈕 */

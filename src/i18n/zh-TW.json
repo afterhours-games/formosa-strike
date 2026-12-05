@@ -22,5 +22,9 @@
   "stage": "STAGE",
   "stage1Name": "夜市老街",
   "stageClear": "STAGE CLEAR",
-  "tapToContinue": "點擊繼續"
+  "tapToContinue": "點擊繼續",
+  "bossFoodCart": "改造餐車",
+  "warning": "WARNING",
+  "bossEscaped": "Boss 撤退了",
+  "bossDefeated": "擊破！"
 }

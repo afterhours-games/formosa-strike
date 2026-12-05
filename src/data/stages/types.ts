@@ -1,11 +1,15 @@
 import type { TextKey } from '../../i18n';
+import type { BossId } from '../bosses';
 import type { WaveFactory } from '../waves';
 
 /** 時間軸上的一個固定事件 */
 export interface StageEvent {
   /** 關卡時間（秒）。Boss 戰時關卡時間會暫停，所以 Boss 之後的事件會順延 */
   at: number;
-  wave: WaveFactory;
+  /** 一般編隊 */
+  wave?: WaveFactory;
+  /** Boss：出場後時間軸自動暫停，直到 Boss 被擊破或撤退 */
+  boss?: BossId;
   /**
    * Boss 用：出完這波後暫停時間軸，等場上的大型敵人（big）都被擊落或離開才繼續。
    * 暫停期間隨機池也不出怪。
