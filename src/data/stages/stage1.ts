@@ -11,8 +11,6 @@ const carrier = (x: number) => single('carrier', x);
  * 地面敵人位置：人行道 x≈82／278，屋頂 x≈40／320，車道 x≈115、155、205、245
  * 時間是「關卡時間」：Boss 戰時會暫停。中 Boss 戰一般打 20–40 秒（時限 50 秒），
  * 所以大 Boss 實際約在 5 分鐘左右出現（快的 4:45、拖到時限 5:30）。
- *
- * ⚠ 大 Boss「巨型機械神轎」還沒做，暫時用兩台武裝砲艇代替（標示「Boss 暫代」那一行）。
  */
 export const STAGE_1: StageDef = {
   number: 1,
@@ -109,7 +107,7 @@ export const STAGE_1: StageDef = {
     { at: 270, wave: carrier(180) },
 
     // ── 大 Boss ──
-    { at: 275, wave: together(gunship(110), gunship(250)), hold: true }, // Boss 暫代：巨型機械神轎
+    { at: 275, boss: 'palanquin' }, // 巨型機械神轎
   ],
   // 隨機池：越後面間隔越短
   random: [

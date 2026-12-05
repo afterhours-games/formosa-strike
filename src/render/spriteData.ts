@@ -14,7 +14,10 @@ export type SpriteId =
   | 'tank'
   | 'scooter'
   | 'foodCart'
-  | 'cartGun';
+  | 'cartGun'
+  | 'palanquin'
+  | 'lanternGun'
+  | 'censer';
 
 export interface SpriteDef {
   rows: readonly string[];
@@ -36,6 +39,9 @@ export const PALETTE: Readonly<Record<string, string>> = {
   M: '#5d6b3a', // 軍綠
   N: '#3c4526', // 深軍綠
   L: '#9a8458', // 土黃
+  // 神轎用的廟宇色：古銅、朱漆
+  H: '#a8742a', // 古銅
+  Q: '#8a1f2a', // 深朱紅
 };
 
 export const SPRITES: Record<SpriteId, SpriteDef> = {
@@ -228,6 +234,65 @@ export const SPRITES: Record<SpriteId, SpriteDef> = {
       '...KGK...',
       '...KGK...',
       '....K....',
+    ],
+  },
+  // 大 Boss「巨型機械神轎」：燕尾翹脊的金頂、朱漆轎身，中間神龕是發光的核心，底下三具噴射引擎
+  palanquin: {
+    scale: 3,
+    rows: [
+      '.Y..........YY..........Y.',
+      '.YY........YOOY........YY.',
+      '..YYYYYYYYYYYYYYYYYYYYYY..',
+      '...QQQQQQQQQQQQQQQQQQQQ...',
+      '..QRQRQRQRQRQQRQRQRQRQRQ..',
+      '.YYYYYYYYYYYYYYYYYYYYYYYY.',
+      'YH..KKKKKKKKKKKKKKKKKK..HY',
+      '....KQYYYYYYYYYYYYYYQK....',
+      '....KQYQQQQKKKKQQQQYQK....',
+      '....KQYQQQKRRRRKQQQYQK....',
+      '....KQYQQQKRWWRKQQQYQK....',
+      '....KQYQQQKRRRRKQQQYQK....',
+      'HHHHHHHHHHHHHHHHHHHHHHHHHH',
+      '....KQYQQQQKKKKQQQQYQK....',
+      '....KQYYYYYYYYYYYYYYQK....',
+      '....KKKKKKKKKKKKKKKKKK....',
+      '..HHHHHHHHHHHHHHHHHHHHHH..',
+      '.....KOOK..KOOK..KOOK.....',
+      '......OO....OO....OO......',
+    ],
+  },
+  // 神轎轎槓兩端掛的燈籠砲（可破壞部位）
+  lanternGun: {
+    scale: 2,
+    rows: [
+      '....H....',
+      '...KKK...',
+      '..YYYYY..',
+      '.QRRRRRQ.',
+      'QRRYRYRRQ',
+      'QRRRRRRRQ',
+      'QRRYRYRRQ',
+      'QRRRRRRRQ',
+      '.QRRRRRQ.',
+      '..YYYYY..',
+      '...KGK...',
+      '....K....',
+    ],
+  },
+  // 神轎前方的香爐（可破壞部位）：爐火發射環狀彈
+  censer: {
+    scale: 2,
+    rows: [
+      '...W...W...',
+      '.....G.....',
+      '..HHHHHHH..',
+      '.HYYYYYYYH.',
+      'HYHHHHHHHYH',
+      'HYHOOOOOHYH',
+      'HYHHHHHHHYH',
+      '.HYYYYYYYH.',
+      '..HH...HH..',
+      '..K.....K..',
     ],
   },
 };

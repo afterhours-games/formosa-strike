@@ -139,14 +139,9 @@ describe('第 1 關資料', () => {
     expect(times.at(-1)!).toBeLessThanOrEqual(STAGE_1.end);
   });
 
-  it('有中 Boss（改造餐車）和大 Boss 兩個暫停點', () => {
+  it('有中 Boss（改造餐車）和大 Boss（機械神轎）兩個暫停點', () => {
     const stops = STAGE_1.timeline.filter((ev) => ev.hold || ev.boss);
-    expect(stops).toHaveLength(2);
-    expect(stops[0]!.boss).toBe('foodCart');
-    // 還沒做好的大 Boss 用大型敵人暫代
-    for (const ev of stops) {
-      if (!ev.boss) expect(ev.wave!().some((o) => ENEMIES[o.enemy].big)).toBe(true);
-    }
+    expect(stops.map((ev) => ev.boss)).toEqual(['foodCart', 'palanquin']);
   });
 
   it('節奏：中 Boss 2:30，大 Boss 約 5 分鐘（關卡時間 275 秒 + 中 Boss 戰約 25 秒）', () => {

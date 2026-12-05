@@ -143,6 +143,18 @@ describe('Boss 資料', () => {
       expect(SPRITES[def.sprite]).toBeDefined();
     });
   }
+
+  it('大 Boss 機械神轎：三階段、三個可破壞部位（兩個燈籠砲 + 香爐）', () => {
+    const def = BOSSES.palanquin;
+    expect(def.phases).toHaveLength(3);
+    expect(def.parts.map((p) => p.sprite)).toEqual(['lanternGun', 'lanternGun', 'censer']);
+    // 擺動到最邊邊時，部位也不會跑出畫面
+    const maxSway = Math.max(...def.phases.map((p) => p.sway));
+    for (const p of def.parts) {
+      const half = (SPRITES[p.sprite].rows[0]!.length * SPRITES[p.sprite].scale) / 2;
+      expect(180 + maxSway + Math.abs(p.offsetX) + half).toBeLessThanOrEqual(360);
+    }
+  });
 });
 
 describe('GameScene 裡的 Boss', () => {
