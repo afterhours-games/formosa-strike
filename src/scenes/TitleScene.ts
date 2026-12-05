@@ -1,4 +1,5 @@
 import { COLORS, FONT, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { sfx } from '../core/audio';
 import type { Game } from '../core/Game';
 import { t } from '../i18n';
 import { StreetBackground } from '../render/background';
@@ -21,6 +22,7 @@ export class TitleScene implements Scene {
     this.bg.update(dt);
     const input = this.game.input;
     if (input.tap || input.wasPressed('Enter', 'Space', 'KeyZ')) {
+      sfx.play('select');
       this.game.setScene(new GameScene(this.game));
     }
   }
@@ -47,7 +49,9 @@ export class TitleScene implements Scene {
     }
     ctx.globalAlpha = 0.7;
     ctx.font = `11px ${FONT}`;
-    ctx.fillText(this.isTouch ? t('hintTouch') : t('hintDesktop'), GAME_WIDTH / 2, 540);
+    // 提示文字可以用 \n 分成多行
+    const hint = this.isTouch ? t('hintTouch') : t('hintDesktop');
+    hint.split('\n').forEach((line, i) => ctx.fillText(line, GAME_WIDTH / 2, 540 + i * 16));
     ctx.globalAlpha = 1;
   }
 }

@@ -4,7 +4,7 @@
   "tapToStart": "點擊畫面開始",
   "pressToStart": "按 Enter 或點擊開始",
   "hintTouch": "在畫面任意位置拖曳來移動戰機",
-  "hintDesktop": "方向鍵／WASD 或滑鼠移動　Shift 慢速　X 炸彈　Esc 暫停",
+  "hintDesktop": "方向鍵／WASD 或滑鼠移動　Shift 慢速\nX 炸彈　Esc 暫停　M 音效",
   "gameOver": "GAME OVER",
   "score": "分數",
   "tapToRetry": "點擊重新開始",
@@ -36,5 +36,10 @@
   "sectionBack": "後段",
   "sectionFinal": "決戰",
   "midBoss": "中Boss",
-  "bigBoss": "大Boss"
+  "bigBoss": "大Boss",
+  "sound": "音效",
+  "on": "開",
+  "off": "關",
+  "soundOn": "音效：開",
+  "soundOff": "音效：關"
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { sfx } from '../src/core/audio';
 import type { Game } from '../src/core/Game';
 import type { StageDef } from '../src/data/stages/types';
 import { single, type SpawnOrder } from '../src/data/waves';
@@ -300,6 +301,25 @@ describe('GameScene 模擬', () => {
     (game.input as { tap: unknown }).tap = { x: 180, y: 330 };
     scene.update(1 / 60);
     expect(s.paused).toBe(false);
+    expect(game.scenes).toHaveLength(0);
+  });
+
+  it('音效開關：M 鍵或暫停選單的「音效」按鈕切換，不會離開暫停', () => {
+    const before = sfx.muted;
+    const game = fakeGame();
+    const scene = new GameScene(game as unknown as Game);
+    const s = scene as unknown as Internals & { paused: boolean };
+    game.press('KeyM');
+    scene.update(1 / 60);
+    game.release();
+    expect(sfx.muted).toBe(!before);
+
+    scene.pause();
+    run(scene, 30);
+    (game.input as { tap: unknown }).tap = { x: 180, y: 442 };
+    scene.update(1 / 60);
+    expect(sfx.muted).toBe(before);
+    expect(s.paused).toBe(true);
     expect(game.scenes).toHaveLength(0);
   });
 });

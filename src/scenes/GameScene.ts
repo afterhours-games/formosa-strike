@@ -33,12 +33,9 @@ import {
   BOMB_BUTTON,
   PAUSE_BUTTON,
   renderBombButton,
-  formatTime,
   renderBossBar,
   renderHud,
   renderPauseButton,
-  renderStageProgress,
-  type StageProgressInfo,
 } from '../render/hud';
 import { spriteSize } from '../render/spriteData';
 import { drawShadow, drawSprite, drawWreck, getEnemyBulletSprite, getItemSprite } from '../render/sprites';
@@ -65,6 +62,7 @@ import {
 import { createPopup, renderPopups, spawnPopup, updatePopups, type Popup } from '../systems/popups';
 import { StageRunner } from '../systems/stage';
 import { WeaponSystem, type WeaponHooks } from '../systems/weapons';
+import { sfx } from '../core/audio';
 import type { Scene } from './Scene';
 
 /** 玩家死亡或過關後多久才能點擊重來（避免誤觸） */
@@ -76,12 +74,14 @@ const RAM_DAMAGE = 10;
 const START_KEYS = ['Enter', 'Space', 'KeyZ'];
 const BOMB_KEYS = ['KeyX', 'Space', 'MouseRight', BOMB_BUTTON.id];
 const PAUSE_KEYS = ['Escape', 'KeyP', PAUSE_BUTTON.id];
+const MUTE_KEYS = ['KeyM'];
 /** 暫停後多久才接受選單操作（避免按暫停的同一下就繼續） */
 const RESUME_DELAY = 0.25;
 /** 暫停選單的按鈕（中心點、寬高，遊戲座標） */
 const PAUSE_MENU = {
   resume: { x: GAME_WIDTH / 2, y: 330, w: 180, h: 40 },
   restart: { x: GAME_WIDTH / 2, y: 386, w: 180, h: 40 },
+  sound: { x: GAME_WIDTH / 2, y: 442, w: 180, h: 40 },
 } as const;
 type MenuButton = (typeof PAUSE_MENU)[keyof typeof PAUSE_MENU];
 
@@ -135,6 +135,7 @@ export class GameScene implements Scene {
       },
       explode: (x, y, power) => spawnExplosion(this.particles, x, y, power),
       phaseChanged: (b) => {
+        sfx.play('phase');
         this.shake = Math.max(this.shake, 0.3);
         b.core.flash = 0.2;
       },
@@ -142,7 +143,10 @@ export class GameScene implements Scene {
     });
     this.stage = new StageRunner(stage, {
       spawn: (order) => this.spawnEnemy(order),
-      spawnBoss: (id) => this.bosses.spawn(BOSSES[id]),
+      spawnBoss: (id) => {
+        this.bosses.spawn(BOSSES[id]);
+        sfx.play('warning');
+      },
       bigEnemyAlive: () => this.enemies.items.some((e) => !e.dead && e.def.big === true),
       enemyCount: () => this.enemies.items.filter((e) => !e.dead).length,
     });
@@ -169,6 +173,7 @@ export class GameScene implements Scene {
 
   update(dt: number): void {
     const input = this.game.input;
+    if (input.wasPressed(...MUTE_KEYS)) this.toggleSound();
     if (this.paused) {
       this.updatePaused(dt);
       return;
@@ -183,13 +188,23 @@ export class GameScene implements Scene {
 
     const p = this.player;
     if (input.wasPressed(...BOMB_KEYS)) {
-      if (this.bomb.use(p, this.enemies.items, this.enemyBullets.items, this.bombHooks)) this.shake = 0.35;
+      if (this.bomb.use(p, this.enemies.items, this.enemyBullets.items, this.bombHooks)) {
+        this.shake = 0.35;
+        sfx.play('bomb');
+      }
     }
     if (this.game.debug) this.applyDebugKeys();
 
     this.updatePlayer(dt);
     this.weapons.update(p, this.enemies.items, dt, this.weaponHooks);
-    if (p.alive) this.stage.update(dt);
+    if (this.weapons.firedMain) sfx.play(p.weapon === 'homing' ? 'shotHoming' : 'shotSpread');
+    sfx.setLaser(this.weapons.beam.active, p.level);
+    if (this.weapons.firedMissile) sfx.play('missile');
+    if (p.alive) {
+      const wasCleared = this.stage.cleared;
+      this.stage.update(dt);
+      if (this.stage.cleared && !wasCleared) sfx.play('clear');
+    }
 
     this.ai.playerX = p.x;
     this.ai.playerY = p.y;
@@ -233,6 +248,7 @@ export class GameScene implements Scene {
       else this.deadTime += dt;
       const wait = p.alive ? this.clearTime : this.deadTime;
       if (wait > RESTART_DELAY && (input.tap || input.wasPressed(...START_KEYS))) {
+        sfx.play('select');
         this.game.setScene(new GameScene(this.game, this.stage.stage));
       }
     }
@@ -243,6 +259,8 @@ export class GameScene implements Scene {
     if (!this.canPause()) return;
     this.paused = true;
     this.pauseTime = 0;
+    sfx.setLaser(false);
+    sfx.play('pause');
     // 丟掉暫停前的拖曳量和滑鼠目標，繼續時戰機不會突然移動
     this.game.input.takeDrag();
     this.game.input.mouseTarget = null;
@@ -271,10 +289,23 @@ export class GameScene implements Scene {
     input.takeDrag();
     if (this.pauseTime < RESUME_DELAY) return;
     if (input.wasPressed('KeyR') || hitButton(input.tap, PAUSE_MENU.restart)) {
+      sfx.play('select');
       this.game.setScene(new GameScene(this.game, this.stage.stage));
+    } else if (hitButton(input.tap, PAUSE_MENU.sound)) {
+      this.toggleSound();
     } else if (input.wasPressed(...PAUSE_KEYS, 'Enter') || hitButton(input.tap, PAUSE_MENU.resume)) {
       this.paused = false;
       input.mouseTarget = null;
+      sfx.play('pause');
+    }
+  }
+
+  /** 音效開關（M 鍵、暫停選單） */
+  private toggleSound(): void {
+    const muted = sfx.toggleMute();
+    sfx.play('select');
+    if (!this.paused) {
+      spawnPopup(this.popups, muted ? t('soundOff') : t('soundOn'), '#f4f1de', GAME_WIDTH / 2, 120);
     }
   }
 
@@ -393,6 +424,7 @@ export class GameScene implements Scene {
 
   private pickUp(it: Item): void {
     const r = applyItem(this.player, it.kind, itemVariant(it), WEAPON_COLORS);
+    sfx.play(r.level !== undefined ? 'powerup' : 'pickup');
     this.score += r.bonus;
     let text = t(r.label);
     if (r.level !== undefined) text += ` Lv${r.level}`;
@@ -406,9 +438,13 @@ export class GameScene implements Scene {
     if (e.boss && !this.bosses.canDamage(e)) return;
     e.hp -= amount;
     if (flash) e.flash = 0.05;
-    if (e.hp > 0) return;
+    if (e.hp > 0) {
+      if (flash) sfx.play('hit');
+      return;
+    }
 
     e.dead = true;
+    if (!e.boss) sfx.play(e.def.big ? 'explodeBig' : 'explode');
     this.score += e.def.score;
     spawnExplosion(this.particles, e.x, e.y, e.def.big ? 3 : 1);
     if (e.def.ground) spawnWreck(this.wrecks, e.def.sprite, e.x, e.y, e.h);
@@ -426,15 +462,18 @@ export class GameScene implements Scene {
         spawnExplosion(this.particles, e.x + rand(-e.w / 2, e.w / 2), e.y + rand(-e.h / 2, e.h / 2), 2);
       }
       this.shake = 0.7;
+      sfx.play('bossDown');
       spawnPopup(this.popups, `${t('bossDefeated')} +${e.def.score}`, '#ffb000', e.x, e.y - 30);
       // 獎勵：血量上限 +1，新的那一格是滿的
       const p = this.player;
       if (p.alive && p.maxHp < PLAYER.maxHpCap) {
         p.maxHp++;
         p.hp++;
+        sfx.play('hpUp');
         spawnPopup(this.popups, t('maxHpUp'), '#7dff6a', p.x, p.y - 24);
       }
     } else {
+      sfx.play('explodeBig');
       spawnPopup(this.popups, `+${e.def.score}`, '#ffb000', e.x, e.y - 12);
     }
     this.bosses.pieceDestroyed(e);
@@ -445,6 +484,7 @@ export class GameScene implements Scene {
     p.hp = Math.max(0, p.hp - amount);
     p.invuln = PLAYER.invulnSeconds;
     this.shake = 0.25;
+    sfx.play(p.hp === 0 ? 'death' : 'hurt');
     if (p.hp === 0) {
       p.alive = false;
       this.shake = 0.5;
@@ -503,8 +543,6 @@ export class GameScene implements Scene {
     if (boss) {
       renderBossBar(ctx, t(boss.def.name), this.bosses.hpRatio(), boss.timeLeft, boss.def.phases);
       if (boss.state === 'enter') this.renderWarning(ctx, t(boss.def.name));
-    } else if (!this.stage.holding && !this.stage.cleared) {
-      renderStageProgress(ctx, this.stageProgressInfo());
     }
     const input = this.game.input;
     if (input.touchDevice || input.lastDevice === 'touch') {
@@ -545,22 +583,6 @@ export class GameScene implements Scene {
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.lineCap = 'butt';
-  }
-
-  /** 進度條要顯示的內容：第幾關、哪一段、離下一隻 Boss 還有多久 */
-  private stageProgressInfo(): StageProgressInfo {
-    const st = this.stage;
-    const def = st.stage;
-    const bossName = (final: boolean) => t(final ? 'bigBoss' : 'midBoss');
-    return {
-      label: `${t('stage')} ${def.number}　${t(st.section.name)}`,
-      progress: st.progress,
-      markers: st.bossStops.map((b) => ({ ratio: b.at / def.end, final: b.final })),
-      countdown: st
-        .upcomingBosses()
-        .map((u) => `${bossName(u.stop.final)} ${formatTime(u.seconds)}`)
-        .join('　'),
-    };
   }
 
   /** Boss 被打掉的部位：還黏在 Boss 身上，畫成殘骸 */
@@ -726,6 +748,8 @@ export class GameScene implements Scene {
     // 電腦版在按鈕上順便標出快捷鍵
     this.renderMenuButton(ctx, PAUSE_MENU.resume, t('resume') + (touch ? '' : '  (Esc)'), '#3ce0ff');
     this.renderMenuButton(ctx, PAUSE_MENU.restart, t('restart') + (touch ? '' : '  (R)'), '#ff9a3c');
+    const sound = `${t('sound')}：${sfx.muted ? t('off') : t('on')}`;
+    this.renderMenuButton(ctx, PAUSE_MENU.sound, sound + (touch ? '' : '  (M)'), sfx.muted ? '#8a8fa8' : '#7dff6a');
   }
 
   private renderMenuButton(ctx: CanvasRenderingContext2D, b: MenuButton, label: string, color: string): void {

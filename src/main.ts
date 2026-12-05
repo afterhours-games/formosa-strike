@@ -1,5 +1,6 @@
 import './style.css';
 import { registerSW } from 'virtual:pwa-register';
+import { sfx } from './core/audio';
 import { Game } from './core/Game';
 import { watchOrientation } from './core/orientation';
 import { t } from './i18n';
@@ -28,6 +29,7 @@ if (game.debug) window.__game = game;
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 
 watchOrientation(rotateHint, (blocked) => game.setHold('landscape', blocked));
+sfx.init();
 game.start();
 
 // PWA：有新版本時顯示提示，讓玩家自己決定何時重新整理（不在遊戲中途強制更新）

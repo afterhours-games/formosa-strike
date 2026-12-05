@@ -149,9 +149,11 @@ describe('第 1 關資料', () => {
     }
   });
 
-  it('關卡時間約 5–6 分鐘（企畫書：5–7 分鐘，含 Boss 戰）', () => {
-    expect(STAGE_1.end).toBeGreaterThanOrEqual(300);
-    expect(STAGE_1.end).toBeLessThanOrEqual(360);
+  it('節奏：中 Boss 2:30，大 Boss 約 5 分鐘（關卡時間 275 秒 + 中 Boss 戰約 25 秒）', () => {
+    const stops = STAGE_1.timeline.filter((ev) => ev.hold || ev.boss).map((ev) => ev.at);
+    expect(stops).toEqual([150, 275]);
+    // 大 Boss 之後幾秒就過關（實際遊玩含 Boss 戰約 5–6 分鐘，企畫書：5–7 分鐘）
+    expect(STAGE_1.end - 275).toBeLessThanOrEqual(10);
   });
 
   it('隨機池的時段在關卡時間內', () => {

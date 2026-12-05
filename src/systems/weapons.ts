@@ -81,11 +81,16 @@ export class WeaponSystem {
   private subCooldown = 0;
   private optionCooldown = 0;
   private beamTicks = 0;
+  /** 這個 tick 有沒有發射主武器（散射、導引彈）／飛彈：給音效用 */
+  firedMain = false;
+  firedMissile = false;
 
   constructor(private readonly shots: Pool<PlayerShot>) {}
 
   update(p: Player, enemies: readonly Enemy[], dt: number, hooks: WeaponHooks): void {
     this.beam.active = false;
+    this.firedMain = false;
+    this.firedMissile = false;
     this.syncOptions(p, dt);
     if (!p.alive) return;
 
@@ -100,6 +105,7 @@ export class WeaponSystem {
           for (const deg of cfg.angles) {
             this.launch('pellet', p.x, muzzleY, deg, SPREAD.speed, SPREAD.damage, SPREAD.hitW, SPREAD.hitH);
           }
+          this.firedMain = true;
           this.mainCooldown += cfg.interval;
         }
         break;
@@ -116,6 +122,7 @@ export class WeaponSystem {
             const s = this.launch('homing', p.x, muzzleY, deg, HOMING.speed, HOMING.damage, HOMING.hitW, HOMING.hitH);
             s.life = HOMING_LIFE;
           }
+          this.firedMain = true;
           this.mainCooldown += cfg.interval;
         }
         break;
@@ -129,6 +136,7 @@ export class WeaponSystem {
         for (const off of cfg.offsets) {
           this.launch('missile', p.x + off, p.y, 0, MISSILE.startSpeed, MISSILE.damage, MISSILE.hitW, MISSILE.hitH);
         }
+        this.firedMissile = true;
         this.subCooldown += cfg.interval;
       }
     } else if (p.sub === 'option') {

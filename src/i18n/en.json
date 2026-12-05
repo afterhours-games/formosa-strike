@@ -4,7 +4,7 @@
   "tapToStart": "Tap to start",
   "pressToStart": "Press Enter or click to start",
   "hintTouch": "Drag anywhere on the screen to move",
-  "hintDesktop": "Arrows / WASD or mouse to move  Shift: slow  X: bomb  Esc: pause",
+  "hintDesktop": "Arrows / WASD or mouse to move  Shift: slow\nX: bomb  Esc: pause  M: sound",
   "gameOver": "GAME OVER",
   "score": "SCORE",
   "tapToRetry": "Tap to retry",
@@ -36,5 +36,10 @@
   "sectionBack": "Part 2",
   "sectionFinal": "Finale",
   "midBoss": "Mid-boss",
-  "bigBoss": "Boss"
+  "bigBoss": "Boss",
+  "sound": "Sound",
+  "on": "On",
+  "off": "Off",
+  "soundOn": "Sound: On",
+  "soundOff": "Sound: Off"
 }
