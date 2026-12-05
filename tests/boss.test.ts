@@ -146,7 +146,7 @@ describe('Boss 資料', () => {
 });
 
 describe('GameScene 裡的 Boss', () => {
-  const bossStage: StageDef = { number: 1, name: 'stage1Name', end: 1, timeline: [{ at: 0.1, boss: 'foodCart' }], random: [] };
+  const bossStage: StageDef = { number: 1, name: 'stage1Name', sections: [{ at: 0, name: 'sectionOpening' }], end: 1, timeline: [{ at: 0.1, boss: 'foodCart' }], random: [] };
 
   function fakeGame() {
     return {
@@ -190,6 +190,20 @@ describe('GameScene 裡的 Boss', () => {
       scene.update(DT);
     }
     expect(s.stage.cleared).toBe(true);
+  });
+
+  it('打倒 Boss 後血量上限 +1，新的那一格是滿的', () => {
+    const scene = new GameScene(fakeGame() as unknown as Game, bossStage);
+    const s = scene as unknown as S;
+    for (let i = 0; i < 60 * 8 && s.bosses.boss?.state !== 'fight'; i++) {
+      s.player.hp = s.player.maxHp;
+      scene.update(DT);
+    }
+    s.player.hp = 1;
+    const max = s.player.maxHp;
+    s.damageEnemy(s.bosses.boss!.core, 9999, false);
+    expect(s.player.maxHp).toBe(max + 1);
+    expect(s.player.hp).toBe(2);
   });
 
   it('不打 Boss 的話，時間到 Boss 撤退，沒有擊破分', () => {

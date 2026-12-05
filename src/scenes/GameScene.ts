@@ -29,7 +29,17 @@ import { createPlayer, movePlayer, PLAYER_HITBOX, type Player } from '../entitie
 import { createWreck, spawnWreck, updateWrecks, type Wreck } from '../entities/wreck';
 import { t } from '../i18n';
 import { StreetBackground } from '../render/background';
-import { BOMB_BUTTON, renderBombButton, renderBossBar, renderHud } from '../render/hud';
+import {
+  BOMB_BUTTON,
+  PAUSE_BUTTON,
+  renderBombButton,
+  formatTime,
+  renderBossBar,
+  renderHud,
+  renderPauseButton,
+  renderStageProgress,
+  type StageProgressInfo,
+} from '../render/hud';
 import { spriteSize } from '../render/spriteData';
 import { drawShadow, drawSprite, drawWreck, getEnemyBulletSprite, getItemSprite } from '../render/sprites';
 import { BombSystem, type BombHooks } from '../systems/bomb';
@@ -65,6 +75,18 @@ const INTRO_SECONDS = 3;
 const RAM_DAMAGE = 10;
 const START_KEYS = ['Enter', 'Space', 'KeyZ'];
 const BOMB_KEYS = ['KeyX', 'Space', 'MouseRight', BOMB_BUTTON.id];
+const PAUSE_KEYS = ['Escape', 'KeyP', PAUSE_BUTTON.id];
+/** 暫停後多久才接受選單操作（避免按暫停的同一下就繼續） */
+const RESUME_DELAY = 0.25;
+/** 暫停選單的按鈕（中心點、寬高，遊戲座標） */
+const PAUSE_MENU = {
+  resume: { x: GAME_WIDTH / 2, y: 330, w: 180, h: 40 },
+  restart: { x: GAME_WIDTH / 2, y: 386, w: 180, h: 40 },
+} as const;
+type MenuButton = (typeof PAUSE_MENU)[keyof typeof PAUSE_MENU];
+
+const hitButton = (tap: { x: number; y: number } | null, b: MenuButton): boolean =>
+  tap !== null && Math.abs(tap.x - b.x) <= b.w / 2 && Math.abs(tap.y - b.y) <= b.h / 2;
 /** 拾取道具用整台機體的大小（比受傷判定寬鬆） */
 const PICKUP = spriteSize('player');
 
@@ -95,6 +117,9 @@ export class GameScene implements Scene {
   private shake = 0;
   private deadTime = 0;
   private clearTime = 0;
+  private paused = false;
+  /** 暫停畫面經過的時間（提示文字閃爍用） */
+  private pauseTime = 0;
 
   constructor(
     private readonly game: Game,
@@ -137,16 +162,25 @@ export class GameScene implements Scene {
       damage: (e, amount, flash) => this.damageEnemy(e, amount, flash),
       bulletCleared: (b) => spawnSparks(this.particles, b.x, b.y),
     };
-    game.input.buttons = [BOMB_BUTTON];
+    game.input.buttons = [BOMB_BUTTON, PAUSE_BUTTON];
   }
 
   // ───────────── 更新 ─────────────
 
   update(dt: number): void {
+    const input = this.game.input;
+    if (this.paused) {
+      this.updatePaused(dt);
+      return;
+    }
+    if (this.canPause() && (input.wasPressed(...PAUSE_KEYS) || this.clickedPauseButton())) {
+      this.pause();
+      return;
+    }
+
     this.time += dt;
     this.bg.update(dt);
 
-    const input = this.game.input;
     const p = this.player;
     if (input.wasPressed(...BOMB_KEYS)) {
       if (this.bomb.use(p, this.enemies.items, this.enemyBullets.items, this.bombHooks)) this.shake = 0.35;
@@ -201,6 +235,46 @@ export class GameScene implements Scene {
       if (wait > RESTART_DELAY && (input.tap || input.wasPressed(...START_KEYS))) {
         this.game.setScene(new GameScene(this.game, this.stage.stage));
       }
+    }
+  }
+
+  /** 進入暫停畫面（暫停按鈕、Esc／P、切到背景） */
+  pause(): void {
+    if (!this.canPause()) return;
+    this.paused = true;
+    this.pauseTime = 0;
+    // 丟掉暫停前的拖曳量和滑鼠目標，繼續時戰機不會突然移動
+    this.game.input.takeDrag();
+    this.game.input.mouseTarget = null;
+  }
+
+  /** 死亡或過關後就沒有暫停 */
+  private canPause(): boolean {
+    return this.player.alive && !this.stage.cleared;
+  }
+
+  /** 觸控按鈕由 Input 處理；滑鼠點擊要自己判斷有沒有點在暫停按鈕上 */
+  private clickedPauseButton(): boolean {
+    const input = this.game.input;
+    const tap = input.tap;
+    if (!tap || input.lastDevice !== 'mouse') return false;
+    return (tap.x - PAUSE_BUTTON.x) ** 2 + (tap.y - PAUSE_BUTTON.y) ** 2 <= PAUSE_BUTTON.r ** 2;
+  }
+
+  /**
+   * 暫停選單：遊戲完全停住。
+   * 「繼續」：點按鈕，或按 Esc／P／Enter；「重新開始」：點按鈕，或按 R。
+   */
+  private updatePaused(dt: number): void {
+    const input = this.game.input;
+    this.pauseTime += dt;
+    input.takeDrag();
+    if (this.pauseTime < RESUME_DELAY) return;
+    if (input.wasPressed('KeyR') || hitButton(input.tap, PAUSE_MENU.restart)) {
+      this.game.setScene(new GameScene(this.game, this.stage.stage));
+    } else if (input.wasPressed(...PAUSE_KEYS, 'Enter') || hitButton(input.tap, PAUSE_MENU.resume)) {
+      this.paused = false;
+      input.mouseTarget = null;
     }
   }
 
@@ -353,6 +427,13 @@ export class GameScene implements Scene {
       }
       this.shake = 0.7;
       spawnPopup(this.popups, `${t('bossDefeated')} +${e.def.score}`, '#ffb000', e.x, e.y - 30);
+      // 獎勵：血量上限 +1，新的那一格是滿的
+      const p = this.player;
+      if (p.alive && p.maxHp < PLAYER.maxHpCap) {
+        p.maxHp++;
+        p.hp++;
+        spawnPopup(this.popups, t('maxHpUp'), '#7dff6a', p.x, p.y - 24);
+      }
     } else {
       spawnPopup(this.popups, `+${e.def.score}`, '#ffb000', e.x, e.y - 12);
     }
@@ -422,12 +503,16 @@ export class GameScene implements Scene {
     if (boss) {
       renderBossBar(ctx, t(boss.def.name), this.bosses.hpRatio(), boss.timeLeft, boss.def.phases);
       if (boss.state === 'enter') this.renderWarning(ctx, t(boss.def.name));
+    } else if (!this.stage.holding && !this.stage.cleared) {
+      renderStageProgress(ctx, this.stageProgressInfo());
     }
     const input = this.game.input;
     if (input.touchDevice || input.lastDevice === 'touch') {
       renderBombButton(ctx, p.bombs, this.bomb.active);
     }
+    if (this.canPause()) renderPauseButton(ctx);
     if (this.time < INTRO_SECONDS) this.renderStageIntro(ctx);
+    if (this.paused) this.renderPaused(ctx);
     if (!p.alive) this.renderGameOver(ctx);
     else if (this.stage.cleared) this.renderStageClear(ctx);
   }
@@ -460,6 +545,22 @@ export class GameScene implements Scene {
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.lineCap = 'butt';
+  }
+
+  /** 進度條要顯示的內容：第幾關、哪一段、離下一隻 Boss 還有多久 */
+  private stageProgressInfo(): StageProgressInfo {
+    const st = this.stage;
+    const def = st.stage;
+    const bossName = (final: boolean) => t(final ? 'bigBoss' : 'midBoss');
+    return {
+      label: `${t('stage')} ${def.number}　${t(st.section.name)}`,
+      progress: st.progress,
+      markers: st.bossStops.map((b) => ({ ratio: b.at / def.end, final: b.final })),
+      countdown: st
+        .upcomingBosses()
+        .map((u) => `${bossName(u.stop.final)} ${formatTime(u.seconds)}`)
+        .join('　'),
+    };
   }
 
   /** Boss 被打掉的部位：還黏在 Boss 身上，畫成殘骸 */
@@ -611,6 +712,34 @@ export class GameScene implements Scene {
     ctx.font = `bold 28px ${FONT}`;
     ctx.fillText(t(def.name), GAME_WIDTH / 2, 288);
     ctx.globalAlpha = 1;
+  }
+
+  private renderPaused(ctx: CanvasRenderingContext2D): void {
+    ctx.fillStyle = 'rgba(11, 13, 26, 0.65)';
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#3ce0ff';
+    ctx.font = `bold 32px ${FONT}`;
+    ctx.fillText(t('paused'), GAME_WIDTH / 2, 280);
+    const input = this.game.input;
+    const touch = input.touchDevice || input.lastDevice === 'touch';
+    // 電腦版在按鈕上順便標出快捷鍵
+    this.renderMenuButton(ctx, PAUSE_MENU.resume, t('resume') + (touch ? '' : '  (Esc)'), '#3ce0ff');
+    this.renderMenuButton(ctx, PAUSE_MENU.restart, t('restart') + (touch ? '' : '  (R)'), '#ff9a3c');
+  }
+
+  private renderMenuButton(ctx: CanvasRenderingContext2D, b: MenuButton, label: string, color: string): void {
+    const x = b.x - b.w / 2;
+    const y = b.y - b.h / 2;
+    ctx.fillStyle = '#15172a';
+    ctx.fillRect(x, y, b.w, b.h);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, b.w - 2, b.h - 2);
+    ctx.fillStyle = color;
+    ctx.font = `bold 16px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(label, b.x, b.y + 6);
   }
 
   private renderStageClear(ctx: CanvasRenderingContext2D): void {

@@ -15,6 +15,8 @@ export const PLAYER = {
   invulnSeconds: 1.0,
   /** 開場的無敵時間（秒） */
   startInvulnSeconds: 1.0,
+  /** 血量上限最多到幾格（打倒 Boss 會加上限） */
+  maxHpCap: 8,
   /** 撞到敵機扣的血量 */
   bodyHitDamage: 2,
 

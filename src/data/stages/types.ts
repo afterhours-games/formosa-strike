@@ -25,6 +25,13 @@ export interface RandomWindow {
   waves: readonly WaveFactory[];
 }
 
+/** 關卡的段落（進度條上顯示「目前在哪一段」） */
+export interface StageSection {
+  /** 從關卡時間幾秒開始 */
+  at: number;
+  name: TextKey;
+}
+
 export interface StageDef {
   /** 第幾關（畫面上顯示 STAGE n） */
   number: number;
@@ -32,6 +39,8 @@ export interface StageDef {
   name: TextKey;
   /** 固定時間軸（依 at 由小到大排列） */
   timeline: readonly StageEvent[];
+  /** 段落（依 at 由小到大排列，第一段 at 為 0） */
+  sections: readonly StageSection[];
   /** 時間軸主軸之間的空檔，用隨機池補上小編隊 */
   random: readonly RandomWindow[];
   /** 關卡時間到這裡、而且場上敵人都清空後就過關 */

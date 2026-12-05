@@ -97,7 +97,7 @@ export const OPTION = {
 // ── 炸彈 ──
 
 export const BOMB = {
-  start: 3,
+  start: 2,
   max: 5,
   /** 持續時間（秒）：期間敵彈持續被清除 */
   duration: 1.2,

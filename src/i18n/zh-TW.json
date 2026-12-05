@@ -4,7 +4,7 @@
   "tapToStart": "點擊畫面開始",
   "pressToStart": "按 Enter 或點擊開始",
   "hintTouch": "在畫面任意位置拖曳來移動戰機",
-  "hintDesktop": "方向鍵／WASD 或滑鼠移動　Shift 慢速　X 炸彈",
+  "hintDesktop": "方向鍵／WASD 或滑鼠移動　Shift 慢速　X 炸彈　Esc 暫停",
   "gameOver": "GAME OVER",
   "score": "分數",
   "tapToRetry": "點擊重新開始",
@@ -26,5 +26,15 @@
   "bossFoodCart": "改造餐車",
   "warning": "WARNING",
   "bossEscaped": "Boss 撤退了",
-  "bossDefeated": "擊破！"
+  "bossDefeated": "擊破！",
+  "paused": "暫停",
+  "resume": "繼續",
+  "restart": "重新開始",
+  "maxHpUp": "生命上限 +1",
+  "sectionOpening": "開場",
+  "sectionFront": "前段",
+  "sectionBack": "後段",
+  "sectionFinal": "決戰",
+  "midBoss": "中Boss",
+  "bigBoss": "大Boss"
 }

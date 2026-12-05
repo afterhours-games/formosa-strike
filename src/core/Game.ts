@@ -34,6 +34,10 @@ export class Game {
       },
       render: (alpha) => this.render(alpha),
     });
+    // 切到背景時讓場景進入暫停畫面，回來後由玩家自己決定何時繼續
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.scene?.pause?.();
+    });
   }
 
   setScene(scene: Scene): void {

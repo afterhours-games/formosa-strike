@@ -4,7 +4,7 @@
   "tapToStart": "Tap to start",
   "pressToStart": "Press Enter or click to start",
   "hintTouch": "Drag anywhere on the screen to move",
-  "hintDesktop": "Arrows / WASD or mouse to move  Shift: slow  X: bomb",
+  "hintDesktop": "Arrows / WASD or mouse to move  Shift: slow  X: bomb  Esc: pause",
   "gameOver": "GAME OVER",
   "score": "SCORE",
   "tapToRetry": "Tap to retry",
@@ -26,5 +26,15 @@
   "bossFoodCart": "Armored Food Cart",
   "warning": "WARNING",
   "bossEscaped": "The boss got away",
-  "bossDefeated": "DESTROYED!"
+  "bossDefeated": "DESTROYED!",
+  "paused": "PAUSED",
+  "resume": "Resume",
+  "restart": "Restart",
+  "maxHpUp": "Max HP +1",
+  "sectionOpening": "Opening",
+  "sectionFront": "Part 1",
+  "sectionBack": "Part 2",
+  "sectionFinal": "Finale",
+  "midBoss": "Mid-boss",
+  "bigBoss": "Boss"
 }

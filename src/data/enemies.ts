@@ -125,13 +125,14 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
       { item: 'heal', weight: 1 },
     ],
   },
-  // 改裝機車：成群狂飆，不開火，打掉拿分
+  // 改裝機車：成群狂飆，邊騎邊朝玩家開槍
   scooter: {
     sprite: 'scooter',
     hp: 2,
     score: 120,
     behavior: 'ground',
     speed: 110,
+    fire: { interval: 2.0, firstDelay: [0.3, 1.0], count: 1, spread: 0, bulletSpeed: 190 },
     ground: true,
   },
 };

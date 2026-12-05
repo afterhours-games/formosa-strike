@@ -176,7 +176,7 @@ export const SPRITES: Record<SpriteId, SpriteDef> = {
       'KK.........KK',
     ],
   },
-  // 改裝機車：成群在馬路上狂飆，不會開火
+  // 改裝機車：成群在馬路上狂飆，邊騎邊開槍
   scooter: {
     scale: 2,
     rows: [

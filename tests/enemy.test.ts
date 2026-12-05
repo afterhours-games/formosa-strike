@@ -115,13 +115,13 @@ describe('敵人 AI', () => {
     expect(Math.hypot(fired[0]!.x - e.x, fired[0]!.y - e.y)).toBeCloseTo(barrel, 0);
   });
 
-  it('機車群不開火', () => {
+  it('機車群邊騎邊開火', () => {
     const e = createEnemy();
     resetEnemy(e, { delay: 0, enemy: 'scooter', x: 155 });
-    e.y = 100;
+    e.y = 60;
     const c = context();
-    for (let i = 0; i < 120; i++) updateEnemy(e, DT, c);
-    expect(c.shots).toHaveLength(0);
+    for (let i = 0; i < 90; i++) updateEnemy(e, DT, c);
+    expect(c.shots.length).toBeGreaterThan(0);
   });
 });
 

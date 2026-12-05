@@ -17,6 +17,12 @@ export const STAGE_1: StageDef = {
   number: 1,
   name: 'stage1Name',
   end: 330,
+  sections: [
+    { at: 0, name: 'sectionOpening' },
+    { at: 30, name: 'sectionFront' },
+    { at: 182, name: 'sectionBack' },
+    { at: 326, name: 'sectionFinal' },
+  ],
   timeline: [
     // ── 開場：敵人少，熟悉操作 ──
     { at: 2, wave: line() },

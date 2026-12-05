@@ -7,6 +7,9 @@ const SEG_W = 13;
 const SEG_H = 8;
 const SEG_GAP = 3;
 
+/** 暫停按鈕（右上角，分數下面）：觸控和滑鼠都能按 */
+export const PAUSE_BUTTON = { id: 'PauseButton', x: 340, y: 38, r: 18 } as const;
+
 /** 觸控炸彈按鈕的位置（右下角） */
 export const BOMB_BUTTON = { id: 'BombButton', x: 318, y: 590, r: 30 } as const;
 
@@ -96,6 +99,66 @@ export function renderBossBar(
   for (const ph of phases) {
     if (ph.hpBelow < 1) ctx.fillRect(x + Math.round(w * ph.hpBelow), y, 1, h);
   }
+}
+
+export interface StageProgressInfo {
+  /** 例如「STAGE 1　前段」 */
+  label: string;
+  /** 0–1 */
+  progress: number;
+  /** Boss 在進度條上的位置（0–1）與是否為大 Boss */
+  markers: readonly { ratio: number; final: boolean }[];
+  /** 右側的倒數文字，例如「中Boss 0:42　大Boss 3:10」 */
+  countdown: string;
+}
+
+/** 秒數 → m:ss */
+export const formatTime = (seconds: number): string => {
+  const s = Math.ceil(seconds);
+  return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
+};
+
+/** 關卡進度條（不在 Boss 戰時顯示，位置跟 Boss 血條相同） */
+export function renderStageProgress(ctx: CanvasRenderingContext2D, info: StageProgressInfo): void {
+  const { x, y, w } = BOSS_BAR;
+  const h = 3;
+  ctx.font = `bold 10px ${FONT}`;
+  ctx.textAlign = 'left';
+  outlinedText(ctx, info.label, x, y - 3, '#ffb000');
+  ctx.textAlign = 'right';
+  outlinedText(ctx, info.countdown, x + w, y - 3, '#f4f1de');
+
+  ctx.globalAlpha = 0.85;
+  ctx.fillStyle = '#15172a';
+  ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+  ctx.fillStyle = '#3b3f52';
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#ffb000';
+  ctx.fillRect(x, y, Math.round(w * info.progress), h);
+  // Boss 的位置：中 Boss 粉紅、大 Boss 紅色，比進度條高一點
+  for (const m of info.markers) {
+    ctx.fillStyle = m.final ? '#ff4040' : '#ff3c8e';
+    const mx = x + Math.round(w * m.ratio);
+    ctx.fillRect(mx - 1, y - 2, 3, h + 4);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** 暫停按鈕：圓形底 + 兩條直線 */
+export function renderPauseButton(ctx: CanvasRenderingContext2D): void {
+  const { x, y } = PAUSE_BUTTON;
+  ctx.globalAlpha = 0.75;
+  ctx.fillStyle = '#15172a';
+  ctx.beginPath();
+  ctx.arc(x, y, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#f4f1de';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = '#f4f1de';
+  ctx.fillRect(x - 4, y - 5, 3, 10);
+  ctx.fillRect(x + 1, y - 5, 3, 10);
+  ctx.globalAlpha = 1;
 }
 
 /** 觸控用的炸彈按鈕 */

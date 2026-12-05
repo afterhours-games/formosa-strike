@@ -31,7 +31,7 @@ function setup(stage: StageDef) {
 
 const tiny: StageDef = {
   number: 9,
-  name: 'stage1Name',
+  name: 'stage1Name', sections: [{ at: 0, name: 'sectionOpening' }],
   end: 10,
   timeline: [
     { at: 1, wave: single('drone', 100) },
@@ -107,6 +107,28 @@ describe('關卡時間軸', () => {
     field.big = false;
     run(1.1);
     expect(spawned.map((s) => s.order.enemy)).toEqual(['drone']);
+  });
+
+  it('進度資訊：目前段落、還沒遇到的 Boss 和倒數秒數', () => {
+    const def: StageDef = {
+      ...tiny,
+      sections: [
+        { at: 0, name: 'sectionOpening' },
+        { at: 2, name: 'sectionFront' },
+      ],
+      random: [],
+    };
+    const { runner, field, run } = setup(def);
+    expect(runner.section.name).toBe('sectionOpening');
+    expect(runner.bossStops).toEqual([{ at: 3, final: true }]);
+    expect(runner.upcomingBosses()[0]!.seconds).toBeCloseTo(3);
+    run(2.5);
+    expect(runner.section.name).toBe('sectionFront');
+    expect(runner.upcomingBosses()[0]!.seconds).toBeCloseTo(0.5, 1);
+    run(1);
+    // Boss 出場後就不算「還沒遇到」
+    expect(runner.upcomingBosses()).toHaveLength(0);
+    field.big = false;
   });
 });
 

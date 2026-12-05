@@ -1,7 +1,13 @@
 import { pick, rand } from '../core/random';
 import type { BossId } from '../data/bosses';
-import type { StageDef } from '../data/stages/types';
+import type { StageDef, StageSection } from '../data/stages/types';
 import type { SpawnOrder, WaveFactory } from '../data/waves';
+
+/** 時間軸上的 Boss 暫停點：最後一個是大 Boss，其他是中 Boss */
+export interface BossStop {
+  at: number;
+  final: boolean;
+}
 
 export interface StageHooks {
   spawn: (order: SpawnOrder) => void;
@@ -30,17 +36,35 @@ export class StageRunner {
   private next = 0;
   private readonly queue: { at: number; order: SpawnOrder }[] = [];
   private readonly randomAt: number[];
+  /** 這一關的 Boss 暫停點（依時間排列） */
+  readonly bossStops: readonly BossStop[];
 
   constructor(
     readonly stage: StageDef,
     private readonly hooks: StageHooks,
   ) {
     this.randomAt = stage.random.map((w) => w.from + rand(w.every[0], w.every[1]));
+    const stops = stage.timeline.filter((ev) => ev.boss || ev.hold);
+    this.bossStops = stops.map((ev, i) => ({ at: ev.at, final: i === stops.length - 1 }));
   }
 
   /** 關卡進度 0–1 */
   get progress(): number {
     return Math.min(1, this.time / this.stage.end);
+  }
+
+  /** 目前所在的段落 */
+  get section(): StageSection {
+    const sections = this.stage.sections;
+    let current = sections[0]!;
+    for (const s of sections) if (this.time >= s.at) current = s;
+    return current;
+  }
+
+  /** 還沒遇到的 Boss，以及距離現在還有幾秒（Boss 戰時關卡時間暫停，所以就是實際秒數） */
+  upcomingBosses(): { stop: BossStop; seconds: number }[] {
+    const passed = this.stage.timeline.slice(0, this.next).filter((ev) => ev.boss || ev.hold).length;
+    return this.bossStops.slice(passed).map((stop) => ({ stop, seconds: Math.max(0, stop.at - this.time) }));
   }
 
   update(dt: number): void {

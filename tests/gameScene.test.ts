@@ -38,7 +38,7 @@ function fakeGame(opts: { axisX?: number; pressed?: string[] } = {}) {
 /** 讀取場景內部狀態（只在測試中使用） */
 type Internals = {
   score: number;
-  player: { hp: number; alive: boolean; x: number; bombs: number; weapon: string; level: number };
+  player: { hp: number; maxHp: number; alive: boolean; x: number; bombs: number; weapon: string; level: number };
   enemies: { count: number };
   enemyBullets: { count: number };
   items: { count: number };
@@ -89,7 +89,8 @@ describe('GameScene 模擬', () => {
     const scene = new GameScene(game as unknown as Game);
     const s = scene as unknown as Internals;
     let sawItem = false;
-    for (let i = 0; i < 60 * 30 && s.player.alive && !sawItem; i++) {
+    for (let i = 0; i < 60 * 30 && !sawItem; i++) {
+      s.player.hp = s.player.maxHp; // 這裡只測掉落，玩家保持滿血，避免運氣不好先被打下來
       scene.update(1 / 60);
       sawItem = s.items.count > 0;
     }
@@ -113,7 +114,7 @@ describe('GameScene 模擬', () => {
   it('關卡跑完、敵人清空後過關，點擊後重新開始', () => {
     const short: StageDef = {
       number: 1,
-      name: 'stage1Name',
+      name: 'stage1Name', sections: [{ at: 0, name: 'sectionOpening' }],
       end: 3,
       timeline: [{ at: 0.5, wave: single('drone', 180) }],
       random: [],
@@ -132,7 +133,7 @@ describe('GameScene 模擬', () => {
   });
 
   /** 沒有任何敵人的關卡：測試時自己放敵人 */
-  const empty: StageDef = { number: 1, name: 'stage1Name', end: 999, timeline: [], random: [] };
+  const empty: StageDef = { number: 1, name: 'stage1Name', sections: [{ at: 0, name: 'sectionOpening' }], end: 999, timeline: [], random: [] };
 
   it('地面敵人疊在玩家身上也不會撞傷玩家', () => {
     const game = fakeGame();
@@ -146,7 +147,7 @@ describe('GameScene 模擬', () => {
       tank.fireTimer = 99;
       scene.update(1 / 60);
     }
-    expect(s.player.hp).toBe(5);
+    expect(s.player.hp).toBe(s.player.maxHp);
   });
 
   it('擊毀地面敵人會留下殘骸，殘骸跟著背景捲走', () => {
@@ -213,5 +214,92 @@ describe('GameScene 模擬', () => {
     scene.update(1 / 60);
     expect(s.ai.bulletSpeedMul).toBeCloseTo(start.bulletSpeedMul * 1.3);
     expect(s.ai.fireRateMul).toBeCloseTo(1.3);
+  });
+
+  it('開場有 2 顆炸彈', () => {
+    const scene = new GameScene(fakeGame() as unknown as Game, empty);
+    expect((scene as unknown as Internals).player.bombs).toBe(2);
+  });
+
+  it('按 Esc 暫停：遊戲完全停住；再按一次繼續', () => {
+    const game = fakeGame({ axisX: 1 });
+    const scene = new GameScene(game as unknown as Game);
+    const s = scene as unknown as Internals & { paused: boolean; time: number };
+    run(scene, 30);
+    game.press('Escape');
+    scene.update(1 / 60);
+    game.release();
+    expect(s.paused).toBe(true);
+    const x = s.player.x;
+    const t = s.time;
+    run(scene, 120);
+    expect(s.player.x).toBe(x);
+    expect(s.time).toBe(t);
+    game.press('Escape');
+    scene.update(1 / 60);
+    game.release();
+    expect(s.paused).toBe(false);
+    run(scene, 10);
+    expect(s.player.x).toBeGreaterThan(x);
+  });
+
+  it('暫停後馬上再按不會立刻繼續（避免誤觸）', () => {
+    const game = fakeGame();
+    const scene = new GameScene(game as unknown as Game);
+    const s = scene as unknown as Internals & { paused: boolean };
+    game.press('PauseButton');
+    scene.update(1 / 60);
+    scene.update(1 / 60);
+    game.release();
+    expect(s.paused).toBe(true);
+  });
+
+  it('切到背景時自動暫停；死掉之後不能暫停', () => {
+    const game = fakeGame();
+    const scene = new GameScene(game as unknown as Game);
+    const s = scene as unknown as Internals & { paused: boolean };
+    scene.pause();
+    expect(s.paused).toBe(true);
+
+    const scene2 = new GameScene(game as unknown as Game);
+    const s2 = scene2 as unknown as Internals & { paused: boolean };
+    s2.player.alive = false;
+    scene2.pause();
+    expect(s2.paused).toBe(false);
+  });
+
+  it('開場血量上限 3 格', () => {
+    const scene = new GameScene(fakeGame() as unknown as Game, empty);
+    const s = scene as unknown as Internals;
+    expect([s.player.hp, s.player.maxHp]).toEqual([3, 3]);
+  });
+
+  it('暫停選單：按 R 或點「重新開始」會重新開始這一關', () => {
+    for (const how of ['key', 'tap'] as const) {
+      const game = fakeGame();
+      const scene = new GameScene(game as unknown as Game);
+      scene.pause();
+      run(scene, 30);
+      if (how === 'key') game.press('KeyR');
+      else (game.input as { tap: unknown }).tap = { x: 180, y: 386 };
+      scene.update(1 / 60);
+      expect(game.scenes).toHaveLength(1);
+      expect(game.scenes[0]).toBeInstanceOf(GameScene);
+    }
+  });
+
+  it('暫停選單：點「繼續」回到遊戲，點其他地方不會', () => {
+    const game = fakeGame();
+    const scene = new GameScene(game as unknown as Game);
+    const s = scene as unknown as Internals & { paused: boolean };
+    scene.pause();
+    run(scene, 30);
+    (game.input as { tap: unknown }).tap = { x: 180, y: 500 };
+    scene.update(1 / 60);
+    expect(s.paused).toBe(true);
+    (game.input as { tap: unknown }).tap = { x: 180, y: 330 };
+    scene.update(1 / 60);
+    expect(s.paused).toBe(false);
+    expect(game.scenes).toHaveLength(0);
   });
 });
