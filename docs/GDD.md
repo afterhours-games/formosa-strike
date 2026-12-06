@@ -323,7 +323,7 @@ G-Air/
 | M6 發佈 | PWA、GitHub Pages、README | **MVP 上線，可以分享給朋友** |
 
 > M6 進度：GitHub Actions 自動部署（先跑測試，通過才部署）、PWA（可加到主畫面、離線遊玩、新版本提示更新）、README（遊玩網址與操作說明）已完成。
-> 網址：https://jason820407-tech.github.io/formosa-strike/
+> 網址：https://afterhours-games.github.io/formosa-strike/
 > M5 尚未完成：手機震動。
 
 之後的版本（v0.2 起）依第 2 節規劃進行，每完成一版就部署一次，讓朋友試玩回饋。
@@ -350,4 +350,4 @@ G-Air/
 3. ~~**接關後分數歸零**：可以嗎？或者保留分數，但在排行榜標註接關次數？~~ → 已確認：歸零重新計算。
 4. **判定範圍**：你選了整台機體，我建議判定框是機體圖案的約 80%，可以嗎？
 5. **完成時間**：有預計 MVP 什麼時候要給朋友玩嗎？
-6. ~~**GitHub 帳號**：部署時需要你有 GitHub 帳號並建立 repo（帳號和 repo 名稱會出現在網址裡）。~~ → 已確認：公開 repo `jason820407-tech/formosa-strike`，網址 https://jason820407-tech.github.io/formosa-strike/。
+6. ~~**GitHub 帳號**：部署時需要你有 GitHub 帳號並建立 repo（帳號和 repo 名稱會出現在網址裡）。~~ → 已確認：公開 repo `afterhours-games/formosa-strike`，網址 https://afterhours-games.github.io/formosa-strike/。

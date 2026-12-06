@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { AUTO, PROFILES, QualityManager } from '../src/core/quality';
 
 /** 以固定 FPS 跑，直到完成 n 次量測（每次 AUTO.window 秒） */

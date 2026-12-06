@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { sfx } from '../src/core/audio';
 import { music } from '../src/core/music';
 import { quality } from '../src/core/quality';

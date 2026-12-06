@@ -2,7 +2,7 @@
 
 飛越台灣街道的縱向捲軸射擊網頁遊戲，手機和電腦都能玩。
 
-**▶ 立即遊玩：https://jason820407-tech.github.io/formosa-strike/**
+**▶ 立即遊玩：https://afterhours-games.github.io/formosa-strike/**
 
 - 手機用瀏覽器打開，選「加到主畫面」就能像 App 一樣全螢幕玩，之後沒有網路也能玩。
 - 有新版本時畫面會出現「更新」按鈕，按下去就會換成新版。
