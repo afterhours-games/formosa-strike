@@ -39,6 +39,10 @@ import {
 } from '../render/hud';
 import { spriteSize } from '../render/spriteData';
 import { drawShadow, drawSprite, drawWreck, getEnemyBulletSprite, getItemSprite } from '../render/sprites';
+import { hitButton, keyHint, renderMenuButton } from '../render/menu';
+import { CONTINUE } from '../data/scoring';
+import { recordScore } from '../services/leaderboard';
+import { applyContinue, clearBonus } from '../systems/scoring';
 import { BombSystem, type BombHooks } from '../systems/bomb';
 import { BossSystem } from '../systems/boss';
 import { boxesOverlap, circleBoxOverlap } from '../systems/collision';
@@ -63,10 +67,14 @@ import { createPopup, renderPopups, spawnPopup, updatePopups, type Popup } from 
 import { StageRunner } from '../systems/stage';
 import { WeaponSystem, type WeaponHooks } from '../systems/weapons';
 import { sfx } from '../core/audio';
+import { ResultScene } from './ResultScene';
 import type { Scene } from './Scene';
+import { TitleScene } from './TitleScene';
 
-/** 玩家死亡或過關後多久才能點擊重來（避免誤觸） */
+/** 玩家死亡後多久才出現接關畫面、過關後多久才能點擊進入結算（避免誤觸） */
 const RESTART_DELAY = 1.2;
+/** 過關後沒有點擊時，自動進入結算的秒數 */
+const CLEAR_AUTO_SECONDS = 4;
 /** 開場顯示關卡名稱的秒數 */
 const INTRO_SECONDS = 3;
 /** 撞到敵機時，敵機受到的傷害 */
@@ -82,11 +90,14 @@ const PAUSE_MENU = {
   resume: { x: GAME_WIDTH / 2, y: 330, w: 180, h: 40 },
   restart: { x: GAME_WIDTH / 2, y: 386, w: 180, h: 40 },
   sound: { x: GAME_WIDTH / 2, y: 442, w: 180, h: 40 },
+  title: { x: GAME_WIDTH / 2, y: 498, w: 180, h: 40 },
 } as const;
-type MenuButton = (typeof PAUSE_MENU)[keyof typeof PAUSE_MENU];
-
-const hitButton = (tap: { x: number; y: number } | null, b: MenuButton): boolean =>
-  tap !== null && Math.abs(tap.x - b.x) <= b.w / 2 && Math.abs(tap.y - b.y) <= b.h / 2;
+/** 接關畫面的按鈕 */
+const CONTINUE_MENU = {
+  yes: { x: GAME_WIDTH / 2, y: 380, w: 220, h: 42 },
+  no: { x: GAME_WIDTH / 2, y: 436, w: 220, h: 42 },
+} as const;
+const GIVE_UP_KEYS = ['Escape', 'KeyQ'];
 /** 拾取道具用整台機體的大小（比受傷判定寬鬆） */
 const PICKUP = spriteSize('player');
 
@@ -95,7 +106,9 @@ const PICKUP = spriteSize('player');
  * 每個 tick 的順序：輸入 → 玩家 → 武器 → 關卡出怪 → 敵人 → 發射物 → 炸彈 → 道具 → 碰撞 → 特效 → 回收。
  */
 export class GameScene implements Scene {
-  private readonly diff = DIFFICULTY.normal;
+  /** 難度選擇之後再做，目前固定普通 */
+  private readonly difficulty = 'normal' as const;
+  private readonly diff = DIFFICULTY[this.difficulty];
   private readonly player: Player;
   private readonly shots = new Pool<PlayerShot>(createPlayerShot);
   private readonly enemyBullets = new Pool<EnemyBullet>(createEnemyBullet);
@@ -120,12 +133,20 @@ export class GameScene implements Scene {
   private paused = false;
   /** 暫停畫面經過的時間（提示文字閃爍用） */
   private pauseTime = 0;
+  /** 剩餘接關次數、已用接關次數 */
+  private continuesLeft: number;
+  private continuesUsed = 0;
+  /** 接關畫面的倒數（秒） */
+  private continueTimer = 0;
+  /** 已經離開這個場景（避免同一個 tick 切兩次場景） */
+  private finished = false;
 
   constructor(
     private readonly game: Game,
     stage: StageDef = STAGE_1,
   ) {
     this.player = createPlayer(this.diff.maxHp);
+    this.continuesLeft = this.diff.continues;
     this.weapons = new WeaponSystem(this.shots);
     this.bosses = new BossSystem({
       spawnPiece: (def, x) => {
@@ -176,6 +197,10 @@ export class GameScene implements Scene {
     if (input.wasPressed(...MUTE_KEYS)) this.toggleSound();
     if (this.paused) {
       this.updatePaused(dt);
+      return;
+    }
+    if (!this.player.alive && this.deadTime > RESTART_DELAY) {
+      this.updateContinue(dt);
       return;
     }
     if (this.canPause() && (input.wasPressed(...PAUSE_KEYS) || this.clickedPauseButton())) {
@@ -242,16 +267,78 @@ export class GameScene implements Scene {
 
     if (this.shake > 0) this.shake -= dt;
 
-    if (!p.alive || this.stage.cleared) {
-      // 死亡或過關：等一下再接受點擊，重新開始這一關（正式的結算畫面在 M4）
-      if (p.alive) this.clearTime += dt;
-      else this.deadTime += dt;
-      const wait = p.alive ? this.clearTime : this.deadTime;
-      if (wait > RESTART_DELAY && (input.tap || input.wasPressed(...START_KEYS))) {
-        sfx.play('select');
-        this.game.setScene(new GameScene(this.game, this.stage.stage));
+    if (!p.alive) {
+      // 死亡：等爆炸演完再出現接關畫面
+      this.deadTime += dt;
+    } else if (this.stage.cleared) {
+      // 過關：點擊或等幾秒後進入結算
+      this.clearTime += dt;
+      const tapped = this.clearTime > RESTART_DELAY && (input.tap !== null || input.wasPressed(...START_KEYS));
+      if (tapped || this.clearTime > CLEAR_AUTO_SECONDS) {
+        if (tapped) sfx.play('select');
+        this.finish(true);
       }
     }
+  }
+
+  /**
+   * 接關畫面（企畫書 4.3）：遊戲停住，倒數結束或選「放棄」就進入結算。
+   * 接關次數用完時直接結算。
+   */
+  private updateContinue(dt: number): void {
+    if (this.continuesLeft <= 0) {
+      this.finish(false);
+      return;
+    }
+    const input = this.game.input;
+    input.takeDrag();
+    this.time += dt;
+    this.bg.update(dt);
+    updateParticles(this.particles, dt);
+    this.particles.sweep();
+    this.continueTimer -= dt;
+    if (input.wasPressed(...START_KEYS) || hitButton(input.tap, CONTINUE_MENU.yes)) {
+      this.continueGame();
+    } else if (
+      this.continueTimer <= 0 ||
+      input.wasPressed(...GIVE_UP_KEYS) ||
+      hitButton(input.tap, CONTINUE_MENU.no)
+    ) {
+      sfx.play('select');
+      this.finish(false);
+    }
+  }
+
+  /** 接關：這一段的分數先記進最高分，然後歸零重新計算 */
+  private continueGame(): void {
+    recordScore(this.score, this.stage.stage.number, this.difficulty);
+    this.score = 0;
+    this.continuesLeft--;
+    this.continuesUsed++;
+    this.deadTime = 0;
+    applyContinue(this.player);
+    // 畫面上的敵彈清掉，避免一接關就被打中
+    for (const b of this.enemyBullets.items) b.dead = true;
+    this.enemyBullets.sweep();
+    this.game.input.mouseTarget = null;
+    sfx.play('powerup');
+  }
+
+  /** 離開遊戲，進入結算畫面 */
+  private finish(cleared: boolean): void {
+    if (this.finished) return;
+    this.finished = true;
+    sfx.setLaser(false);
+    this.game.setScene(
+      new ResultScene(this.game, {
+        stage: this.stage.stage,
+        difficulty: this.difficulty,
+        cleared,
+        killScore: this.score,
+        bonus: cleared ? clearBonus(this.player) : null,
+        continuesUsed: this.continuesUsed,
+      }),
+    );
   }
 
   /** 進入暫停畫面（暫停按鈕、Esc／P、切到背景） */
@@ -281,7 +368,7 @@ export class GameScene implements Scene {
 
   /**
    * 暫停選單：遊戲完全停住。
-   * 「繼續」：點按鈕，或按 Esc／P／Enter；「重新開始」：點按鈕，或按 R。
+   * 「繼續」：點按鈕，或按 Esc／P／Enter；「重新開始」：點按鈕，或按 R；「回標題」：點按鈕，或按 Q。
    */
   private updatePaused(dt: number): void {
     const input = this.game.input;
@@ -291,6 +378,9 @@ export class GameScene implements Scene {
     if (input.wasPressed('KeyR') || hitButton(input.tap, PAUSE_MENU.restart)) {
       sfx.play('select');
       this.game.setScene(new GameScene(this.game, this.stage.stage));
+    } else if (input.wasPressed('KeyQ') || hitButton(input.tap, PAUSE_MENU.title)) {
+      sfx.play('select');
+      this.game.setScene(new TitleScene(this.game));
     } else if (hitButton(input.tap, PAUSE_MENU.sound)) {
       this.toggleSound();
     } else if (input.wasPressed(...PAUSE_KEYS, 'Enter') || hitButton(input.tap, PAUSE_MENU.resume)) {
@@ -487,6 +577,7 @@ export class GameScene implements Scene {
     sfx.play(p.hp === 0 ? 'death' : 'hurt');
     if (p.hp === 0) {
       p.alive = false;
+      this.continueTimer = CONTINUE.countdown;
       this.shake = 0.5;
       spawnExplosion(this.particles, p.x, p.y, 3);
     }
@@ -551,8 +642,8 @@ export class GameScene implements Scene {
     if (this.canPause()) renderPauseButton(ctx);
     if (this.time < INTRO_SECONDS) this.renderStageIntro(ctx);
     if (this.paused) this.renderPaused(ctx);
-    if (!p.alive) this.renderGameOver(ctx);
-    else if (this.stage.cleared) this.renderStageClear(ctx);
+    if (!p.alive && this.deadTime > RESTART_DELAY && this.continuesLeft > 0) this.renderContinue(ctx);
+    else if (p.alive && this.stage.cleared) this.renderStageClear(ctx);
   }
 
   private renderEnemy(ctx: CanvasRenderingContext2D, e: Enemy, alpha: number): void {
@@ -746,24 +837,11 @@ export class GameScene implements Scene {
     const input = this.game.input;
     const touch = input.touchDevice || input.lastDevice === 'touch';
     // 電腦版在按鈕上順便標出快捷鍵
-    this.renderMenuButton(ctx, PAUSE_MENU.resume, t('resume') + (touch ? '' : '  (Esc)'), '#3ce0ff');
-    this.renderMenuButton(ctx, PAUSE_MENU.restart, t('restart') + (touch ? '' : '  (R)'), '#ff9a3c');
+    renderMenuButton(ctx, PAUSE_MENU.resume, t('resume') + keyHint(touch, 'Esc'), '#3ce0ff');
+    renderMenuButton(ctx, PAUSE_MENU.restart, t('restart') + keyHint(touch, 'R'), '#ff9a3c');
     const sound = `${t('sound')}：${sfx.muted ? t('off') : t('on')}`;
-    this.renderMenuButton(ctx, PAUSE_MENU.sound, sound + (touch ? '' : '  (M)'), sfx.muted ? '#8a8fa8' : '#7dff6a');
-  }
-
-  private renderMenuButton(ctx: CanvasRenderingContext2D, b: MenuButton, label: string, color: string): void {
-    const x = b.x - b.w / 2;
-    const y = b.y - b.h / 2;
-    ctx.fillStyle = '#15172a';
-    ctx.fillRect(x, y, b.w, b.h);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x + 1, y + 1, b.w - 2, b.h - 2);
-    ctx.fillStyle = color;
-    ctx.font = `bold 16px ${FONT}`;
-    ctx.textAlign = 'center';
-    ctx.fillText(label, b.x, b.y + 6);
+    renderMenuButton(ctx, PAUSE_MENU.sound, sound + keyHint(touch, 'M'), sfx.muted ? '#8a8fa8' : '#7dff6a');
+    renderMenuButton(ctx, PAUSE_MENU.title, t('toTitle') + keyHint(touch, 'Q'), '#ff3c8e');
   }
 
   private renderStageClear(ctx: CanvasRenderingContext2D): void {
@@ -782,20 +860,30 @@ export class GameScene implements Scene {
     }
   }
 
-  private renderGameOver(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = 'rgba(11, 13, 26, 0.6)';
+  /** 接關畫面：倒數、剩餘次數、接關／放棄 */
+  private renderContinue(ctx: CanvasRenderingContext2D): void {
+    ctx.fillStyle = 'rgba(11, 13, 26, 0.7)';
     ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    const cx = GAME_WIDTH / 2;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ff3c8e';
-    ctx.font = `bold 32px ${FONT}`;
-    ctx.fillText(t('gameOver'), GAME_WIDTH / 2, 270);
+    ctx.font = `bold 30px ${FONT}`;
+    ctx.fillText(t('continuePrompt'), cx, 210);
+    ctx.fillStyle = '#ffb000';
+    ctx.font = 'bold 56px monospace';
+    ctx.fillText(String(Math.max(0, Math.ceil(this.continueTimer))), cx, 282);
     ctx.fillStyle = '#f4f1de';
-    ctx.font = `bold 16px ${FONT}`;
-    ctx.fillText(`${t('score')}  ${this.score}`, GAME_WIDTH / 2, 310);
-    if (this.deadTime > RESTART_DELAY && Math.floor(this.time * 2.5) % 2 === 0) {
-      ctx.font = `14px ${FONT}`;
-      ctx.fillText(t('tapToRetry'), GAME_WIDTH / 2, 380);
-    }
+    ctx.font = `bold 14px ${FONT}`;
+    ctx.fillText(`${t('score')}  ${this.score.toLocaleString('en-US')}`, cx, 318);
+    ctx.fillStyle = '#8a8fa8';
+    ctx.font = `12px ${FONT}`;
+    ctx.fillText(t('continueNote'), cx, 340);
+
+    const input = this.game.input;
+    const touch = input.touchDevice || input.lastDevice === 'touch';
+    const yes = t('continueYes').replace('{n}', String(this.continuesLeft));
+    renderMenuButton(ctx, CONTINUE_MENU.yes, yes + keyHint(touch, 'Enter'), '#7dff6a', 15);
+    renderMenuButton(ctx, CONTINUE_MENU.no, t('giveUp') + keyHint(touch, 'Esc'), '#ff9a3c', 15);
   }
 
   debugText(): string {

@@ -33,4 +33,18 @@ export class LocalLeaderboard implements Leaderboard {
   async top(difficulty: Difficulty, limit = MAX_ENTRIES): Promise<ScoreEntry[]> {
     return load<ScoreEntry[]>(`scores:${difficulty}`, []).slice(0, limit);
   }
+
+  /** 本機最高分（同步讀取，給標題、結算畫面用） */
+  best(difficulty: Difficulty): number {
+    return load<ScoreEntry[]>(`scores:${difficulty}`, [])[0]?.score ?? 0;
+  }
+}
+
+/** 遊戲裡共用的本機排行榜 */
+export const localScores = new LocalLeaderboard();
+
+/** 記錄一筆分數（0 分不記） */
+export function recordScore(score: number, stage: number, difficulty: Difficulty): void {
+  if (score <= 0) return;
+  void localScores.submit({ name: '', score, stage, difficulty, date: new Date().toISOString() });
 }

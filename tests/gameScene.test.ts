@@ -4,6 +4,9 @@ import type { Game } from '../src/core/Game';
 import type { StageDef } from '../src/data/stages/types';
 import { single, type SpawnOrder } from '../src/data/waves';
 import { GameScene } from '../src/scenes/GameScene';
+import { ResultScene } from '../src/scenes/ResultScene';
+import { TitleScene } from '../src/scenes/TitleScene';
+import { clearBonus } from '../src/systems/scoring';
 
 /** 不用畫面的假 Game：只提供 GameScene 會用到的輸入介面 */
 function fakeGame(opts: { axisX?: number; pressed?: string[] } = {}) {
@@ -112,7 +115,7 @@ describe('GameScene 模擬', () => {
     expect(s.enemyBullets.count).toBe(0);
   });
 
-  it('關卡跑完、敵人清空後過關，點擊後重新開始', () => {
+  it('關卡跑完、敵人清空後過關，點擊後進入結算（含過關獎勵）', () => {
     const short: StageDef = {
       number: 1,
       name: 'stage1Name', sections: [{ at: 0, name: 'sectionOpening' }],
@@ -131,6 +134,19 @@ describe('GameScene 模擬', () => {
     game.press('Enter');
     scene.update(1 / 60);
     expect(game.scenes).toHaveLength(1);
+    const result = game.scenes[0] as ResultScene;
+    expect(result).toBeInstanceOf(ResultScene);
+    expect(result.data.cleared).toBe(true);
+    expect(result.data.killScore).toBe(s.score);
+    expect(result.total).toBe(s.score + clearBonus(s.player).total);
+  });
+
+  it('過關後沒有點擊，幾秒後自動進入結算', () => {
+    const short: StageDef = { ...empty, end: 0.5 };
+    const game = fakeGame();
+    const scene = new GameScene(game as unknown as Game, short);
+    run(scene, 60 * 6, () => game.scenes.length > 0);
+    expect(game.scenes[0]).toBeInstanceOf(ResultScene);
   });
 
   /** 沒有任何敵人的關卡：測試時自己放敵人 */
@@ -295,7 +311,7 @@ describe('GameScene 模擬', () => {
     const s = scene as unknown as Internals & { paused: boolean };
     scene.pause();
     run(scene, 30);
-    (game.input as { tap: unknown }).tap = { x: 180, y: 500 };
+    (game.input as { tap: unknown }).tap = { x: 180, y: 600 };
     scene.update(1 / 60);
     expect(s.paused).toBe(true);
     (game.input as { tap: unknown }).tap = { x: 180, y: 330 };
@@ -321,5 +337,112 @@ describe('GameScene 模擬', () => {
     expect(sfx.muted).toBe(before);
     expect(s.paused).toBe(true);
     expect(game.scenes).toHaveLength(0);
+  });
+});
+
+describe('接關與結算流程', () => {
+  const empty: StageDef = { number: 1, name: 'stage1Name', sections: [{ at: 0, name: 'sectionOpening' }], end: 999, timeline: [], random: [] };
+  type Flow = Internals & {
+    continuesLeft: number;
+    continuesUsed: number;
+    continueTimer: number;
+    paused: boolean;
+    damagePlayer(n: number): void;
+    fireEnemyBullet(x: number, y: number, a: number, s: number): void;
+  };
+
+  /** 讓玩家死掉，並等到接關畫面出現 */
+  function die(scene: GameScene): Flow {
+    const s = scene as unknown as Flow;
+    (s.player as unknown as { invuln: number }).invuln = 0;
+    s.damagePlayer(99);
+    run(scene, 80);
+    return s;
+  }
+
+  it('死掉後出現接關畫面：遊戲停住並倒數', () => {
+    const game = fakeGame();
+    const scene = new GameScene(game as unknown as Game, empty);
+    const s = die(scene);
+    expect(s.player.alive).toBe(false);
+    expect(s.continueTimer).toBeLessThan(10);
+    expect(s.continueTimer).toBeGreaterThan(9);
+    expect(game.scenes).toHaveLength(0);
+  });
+
+  it('接關：血量全滿、主武器降一級、分數歸零、敵彈清空、次數減一', () => {
+    const game = fakeGame();
+    const scene = new GameScene(game as unknown as Game, empty);
+    const s0 = scene as unknown as Flow;
+    s0.score = 12345;
+    s0.player.level = 3;
+    s0.fireEnemyBullet(100, 100, 0, 10);
+    const s = die(scene);
+    game.press('Enter');
+    scene.update(1 / 60);
+    game.release();
+    expect(s.player.alive).toBe(true);
+    expect(s.player.hp).toBe(s.player.maxHp);
+    expect(s.player.level).toBe(2);
+    expect(s.score).toBe(0);
+    expect(s.enemyBullets.count).toBe(0);
+    expect([s.continuesLeft, s.continuesUsed]).toEqual([2, 1]);
+    // 接關後有無敵時間
+    expect((s.player as unknown as { invuln: number }).invuln).toBeGreaterThan(1);
+  });
+
+  it('點「接關」按鈕也能接關，點「放棄」進入 Game Over 結算', () => {
+    const game = fakeGame();
+    const scene = new GameScene(game as unknown as Game, empty);
+    const s = die(scene);
+    (game.input as { tap: unknown }).tap = { x: 180, y: 380 };
+    scene.update(1 / 60);
+    (game.input as { tap: unknown }).tap = null;
+    expect(s.player.alive).toBe(true);
+
+    die(scene);
+    (game.input as { tap: unknown }).tap = { x: 180, y: 436 };
+    scene.update(1 / 60);
+    const result = game.scenes[0] as ResultScene;
+    expect(result).toBeInstanceOf(ResultScene);
+    expect(result.data.cleared).toBe(false);
+    expect(result.data.bonus).toBeNull();
+    expect(result.data.continuesUsed).toBe(1);
+  });
+
+  it('倒數結束視為放棄', () => {
+    const game = fakeGame();
+    const scene = new GameScene(game as unknown as Game, empty);
+    die(scene);
+    run(scene, 60 * 11, () => game.scenes.length > 0);
+    expect(game.scenes[0]).toBeInstanceOf(ResultScene);
+  });
+
+  it('接關次數用完：死掉後直接進入結算', () => {
+    const game = fakeGame();
+    const scene = new GameScene(game as unknown as Game, empty);
+    for (let i = 0; i < 3; i++) {
+      die(scene);
+      game.press('Enter');
+      scene.update(1 / 60);
+      game.release();
+    }
+    expect((scene as unknown as Flow).continuesLeft).toBe(0);
+    die(scene);
+    expect(game.scenes).toHaveLength(1);
+    expect(game.scenes[0]).toBeInstanceOf(ResultScene);
+  });
+
+  it('暫停選單：按 Q 或點「回標題」回到標題畫面', () => {
+    for (const how of ['key', 'tap'] as const) {
+      const game = fakeGame();
+      const scene = new GameScene(game as unknown as Game, empty);
+      scene.pause();
+      run(scene, 30);
+      if (how === 'key') game.press('KeyQ');
+      else (game.input as { tap: unknown }).tap = { x: 180, y: 498 };
+      scene.update(1 / 60);
+      expect(game.scenes[0]).toBeInstanceOf(TitleScene);
+    }
   });
 });

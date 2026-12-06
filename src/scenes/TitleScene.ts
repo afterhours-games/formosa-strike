@@ -3,25 +3,39 @@ import { sfx } from '../core/audio';
 import type { Game } from '../core/Game';
 import { t } from '../i18n';
 import { StreetBackground } from '../render/background';
+import { hitButton, renderMenuButton } from '../render/menu';
 import { drawSprite } from '../render/sprites';
+import { localScores } from '../services/leaderboard';
 import { GameScene } from './GameScene';
 import type { Scene } from './Scene';
 
-/** 暫時的標題畫面（正式標題、難度選擇、設定在 M4 製作） */
+/** 右上角的音效開關 */
+const SOUND_BUTTON = { x: GAME_WIDTH - 52, y: 26, w: 88, h: 28 } as const;
+const START_KEYS = ['Enter', 'Space', 'KeyZ'];
+
+/** 標題畫面：點擊開始、本機最高分、音效開關（難度選擇之後再加） */
 export class TitleScene implements Scene {
   private time = 0;
   private readonly bg = new StreetBackground();
   private readonly isTouch: boolean;
+  /** 目前固定普通難度的最高分 */
+  readonly best = localScores.best('normal');
 
   constructor(private readonly game: Game) {
     this.isTouch = game.input.touchDevice;
+    game.input.buttons = [];
   }
 
   update(dt: number): void {
     this.time += dt;
     this.bg.update(dt);
     const input = this.game.input;
-    if (input.tap || input.wasPressed('Enter', 'Space', 'KeyZ')) {
+    if (input.wasPressed('KeyM') || hitButton(input.tap, SOUND_BUTTON)) {
+      sfx.toggleMute();
+      sfx.play('select');
+      return;
+    }
+    if (input.tap || input.wasPressed(...START_KEYS)) {
       sfx.play('select');
       this.game.setScene(new GameScene(this.game));
     }
@@ -32,15 +46,26 @@ export class TitleScene implements Scene {
     ctx.fillStyle = 'rgba(11, 13, 26, 0.55)';
     ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
+    const sound = `${t('sound')}：${sfx.muted ? t('off') : t('on')}`;
+    renderMenuButton(ctx, SOUND_BUTTON, sound, sfx.muted ? '#8a8fa8' : '#7dff6a', 12);
+
     ctx.textAlign = 'center';
     ctx.fillStyle = COLORS.neon;
     ctx.font = `bold 34px ${FONT}`;
-    ctx.fillText(t('title'), GAME_WIDTH / 2, 220);
+    ctx.fillText(t('title'), GAME_WIDTH / 2, 200);
     ctx.fillStyle = COLORS.cyan;
     ctx.font = `bold 15px ${FONT}`;
-    ctx.fillText(t('subtitle'), GAME_WIDTH / 2, 248);
+    ctx.fillText(t('subtitle'), GAME_WIDTH / 2, 228);
 
-    drawSprite(ctx, 'player', GAME_WIDTH / 2, 380 + Math.round(Math.sin(this.time * 3) * 4));
+    // 最高分
+    ctx.fillStyle = '#8a8fa8';
+    ctx.font = `bold 11px ${FONT}`;
+    ctx.fillText(`${t('best')}（${t('diffNormal')}）`, GAME_WIDTH / 2, 272);
+    ctx.fillStyle = COLORS.accent;
+    ctx.font = 'bold 18px monospace';
+    ctx.fillText(this.best.toString().padStart(8, '0'), GAME_WIDTH / 2, 294);
+
+    drawSprite(ctx, 'player', GAME_WIDTH / 2, 390 + Math.round(Math.sin(this.time * 3) * 4));
 
     ctx.fillStyle = COLORS.text;
     if (Math.floor(this.time * 2) % 2 === 0) {
