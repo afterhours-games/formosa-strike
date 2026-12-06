@@ -1,4 +1,6 @@
 import { FONT } from '../config';
+import { quality, type QualitySetting } from '../core/quality';
+import { t, type TextKey } from '../i18n';
 
 /** 選單按鈕：中心點、寬高（遊戲座標） */
 export interface MenuButton {
@@ -31,6 +33,22 @@ export function renderMenuButton(
   ctx.font = `bold ${size}px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.fillText(label, b.x, b.y + Math.round(size * 0.38));
+}
+
+const QUALITY_LABEL: Record<QualitySetting, TextKey> = {
+  auto: 'qualityAuto',
+  high: 'qualityHigh',
+  medium: 'qualityMedium',
+  low: 'qualityLow',
+};
+
+/** 「音效：開」「音樂：關」這類開關按鈕的文字 */
+export const toggleLabel = (name: TextKey, muted: boolean): string => `${t(name)}：${muted ? t('off') : t('on')}`;
+
+/** 畫質按鈕的文字；自動模式會附上目前實際的等級，例如「畫質：自動（中）」 */
+export function qualityLabel(): string {
+  const name = `${t('quality')}：${t(QUALITY_LABEL[quality.setting])}`;
+  return quality.setting === 'auto' ? `${name}（${t(QUALITY_LABEL[quality.level])}）` : name;
 }
 
 /** 觸控或滑鼠操作時不顯示快捷鍵 */

@@ -39,7 +39,7 @@ import {
 } from '../render/hud';
 import { spriteSize } from '../render/spriteData';
 import { drawShadow, drawSprite, drawWreck, getEnemyBulletSprite, getItemSprite } from '../render/sprites';
-import { hitButton, keyHint, renderMenuButton } from '../render/menu';
+import { hitButton, keyHint, qualityLabel, renderMenuButton, toggleLabel } from '../render/menu';
 import { CONTINUE } from '../data/scoring';
 import { recordScore } from '../services/leaderboard';
 import { applyContinue, clearBonus } from '../systems/scoring';
@@ -67,6 +67,8 @@ import { createPopup, renderPopups, spawnPopup, updatePopups, type Popup } from 
 import { StageRunner } from '../systems/stage';
 import { WeaponSystem, type WeaponHooks } from '../systems/weapons';
 import { sfx } from '../core/audio';
+import { music } from '../core/music';
+import { quality } from '../core/quality';
 import { ResultScene } from './ResultScene';
 import type { Scene } from './Scene';
 import { TitleScene } from './TitleScene';
@@ -87,10 +89,12 @@ const MUTE_KEYS = ['KeyM'];
 const RESUME_DELAY = 0.25;
 /** 暫停選單的按鈕（中心點、寬高，遊戲座標） */
 const PAUSE_MENU = {
-  resume: { x: GAME_WIDTH / 2, y: 330, w: 180, h: 40 },
-  restart: { x: GAME_WIDTH / 2, y: 386, w: 180, h: 40 },
-  sound: { x: GAME_WIDTH / 2, y: 442, w: 180, h: 40 },
-  title: { x: GAME_WIDTH / 2, y: 498, w: 180, h: 40 },
+  resume: { x: GAME_WIDTH / 2, y: 296, w: 220, h: 38 },
+  restart: { x: GAME_WIDTH / 2, y: 344, w: 220, h: 38 },
+  sound: { x: GAME_WIDTH / 2, y: 392, w: 220, h: 38 },
+  music: { x: GAME_WIDTH / 2, y: 440, w: 220, h: 38 },
+  quality: { x: GAME_WIDTH / 2, y: 488, w: 220, h: 38 },
+  title: { x: GAME_WIDTH / 2, y: 536, w: 220, h: 38 },
 } as const;
 /** 接關畫面的按鈕 */
 const CONTINUE_MENU = {
@@ -188,6 +192,8 @@ export class GameScene implements Scene {
       bulletCleared: (b) => spawnSparks(this.particles, b.x, b.y),
     };
     game.input.buttons = [BOMB_BUTTON, PAUSE_BUTTON];
+    music.setDucked(false);
+    this.updateMusic();
   }
 
   // ───────────── 更新 ─────────────
@@ -240,6 +246,7 @@ export class GameScene implements Scene {
     this.ai.fireRateMul = 1 + STAGE_RAMP.fireRate * progress;
     for (const e of this.enemies.items) updateEnemy(e, dt, this.ai);
     this.bosses.update(dt, this.ai);
+    this.updateMusic();
 
     this.weapons.updateShots(this.enemies.items, dt);
     for (const b of this.enemyBullets.items) {
@@ -292,6 +299,7 @@ export class GameScene implements Scene {
     }
     const input = this.game.input;
     input.takeDrag();
+    music.setDucked(true);
     this.time += dt;
     this.bg.update(dt);
     updateParticles(this.particles, dt);
@@ -309,6 +317,12 @@ export class GameScene implements Scene {
     }
   }
 
+  /** 背景音樂：Boss 在場時放 Boss 曲，過關後停掉（讓過關音效單獨響） */
+  private updateMusic(): void {
+    if (this.stage.cleared) music.stop();
+    else music.play(this.bosses.boss ? 'boss' : (this.stage.stage.music ?? 'stage1'));
+  }
+
   /** 接關：這一段的分數先記進最高分，然後歸零重新計算 */
   private continueGame(): void {
     recordScore(this.score, this.stage.stage.number, this.difficulty);
@@ -317,6 +331,7 @@ export class GameScene implements Scene {
     this.continuesUsed++;
     this.deadTime = 0;
     applyContinue(this.player);
+    music.setDucked(false);
     // 畫面上的敵彈清掉，避免一接關就被打中
     for (const b of this.enemyBullets.items) b.dead = true;
     this.enemyBullets.sweep();
@@ -347,6 +362,7 @@ export class GameScene implements Scene {
     this.paused = true;
     this.pauseTime = 0;
     sfx.setLaser(false);
+    music.setDucked(true);
     sfx.play('pause');
     // 丟掉暫停前的拖曳量和滑鼠目標，繼續時戰機不會突然移動
     this.game.input.takeDrag();
@@ -383,9 +399,16 @@ export class GameScene implements Scene {
       this.game.setScene(new TitleScene(this.game));
     } else if (hitButton(input.tap, PAUSE_MENU.sound)) {
       this.toggleSound();
+    } else if (hitButton(input.tap, PAUSE_MENU.music)) {
+      music.toggleMute();
+      sfx.play('select');
+    } else if (hitButton(input.tap, PAUSE_MENU.quality)) {
+      quality.cycle();
+      sfx.play('select');
     } else if (input.wasPressed(...PAUSE_KEYS, 'Enter') || hitButton(input.tap, PAUSE_MENU.resume)) {
       this.paused = false;
       input.mouseTarget = null;
+      music.setDucked(false);
       sfx.play('pause');
     }
   }
@@ -704,7 +727,7 @@ export class GameScene implements Scene {
     for (const w of this.wrecks.items) {
       const y = lerp(w.py, w.y, alpha);
       drawWreck(ctx, w.sprite, w.x, y);
-      if (w.age < 3 && Math.floor(w.age * 8) % 2 === 0) {
+      if (quality.profile.detail && w.age < 3 && Math.floor(w.age * 8) % 2 === 0) {
         const rise = (w.age * 14) % 10;
         ctx.fillStyle = 'rgba(120, 122, 135, 0.55)';
         ctx.fillRect(Math.round(w.x - 3), Math.round(y - 4 - rise), 4, 4);
@@ -715,6 +738,7 @@ export class GameScene implements Scene {
 
   /** 空中敵人、僚機、玩家投在地面的影子 */
   private renderShadows(ctx: CanvasRenderingContext2D, alpha: number): void {
+    if (!quality.profile.shadows) return;
     for (const e of this.enemies.items) {
       if (!e.def.ground) drawShadow(ctx, e.def.sprite, lerp(e.px, e.x, alpha), lerp(e.py, e.y, alpha));
     }
@@ -833,14 +857,16 @@ export class GameScene implements Scene {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#3ce0ff';
     ctx.font = `bold 32px ${FONT}`;
-    ctx.fillText(t('paused'), GAME_WIDTH / 2, 280);
+    ctx.fillText(t('paused'), GAME_WIDTH / 2, 248);
     const input = this.game.input;
     const touch = input.touchDevice || input.lastDevice === 'touch';
     // 電腦版在按鈕上順便標出快捷鍵
     renderMenuButton(ctx, PAUSE_MENU.resume, t('resume') + keyHint(touch, 'Esc'), '#3ce0ff');
     renderMenuButton(ctx, PAUSE_MENU.restart, t('restart') + keyHint(touch, 'R'), '#ff9a3c');
-    const sound = `${t('sound')}：${sfx.muted ? t('off') : t('on')}`;
-    renderMenuButton(ctx, PAUSE_MENU.sound, sound + keyHint(touch, 'M'), sfx.muted ? '#8a8fa8' : '#7dff6a');
+    const sound = toggleLabel('sound', sfx.muted) + keyHint(touch, 'M');
+    renderMenuButton(ctx, PAUSE_MENU.sound, sound, sfx.muted ? '#8a8fa8' : '#7dff6a');
+    renderMenuButton(ctx, PAUSE_MENU.music, toggleLabel('music', music.muted), music.muted ? '#8a8fa8' : '#7dff6a');
+    renderMenuButton(ctx, PAUSE_MENU.quality, qualityLabel(), '#b78cff');
     renderMenuButton(ctx, PAUSE_MENU.title, t('toTitle') + keyHint(touch, 'Q'), '#ff3c8e');
   }
 

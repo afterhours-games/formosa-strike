@@ -3,14 +3,16 @@ import { sfx } from '../core/audio';
 import type { Game } from '../core/Game';
 import { t } from '../i18n';
 import { StreetBackground } from '../render/background';
-import { hitButton, renderMenuButton } from '../render/menu';
+import { music } from '../core/music';
+import { hitButton, renderMenuButton, toggleLabel } from '../render/menu';
 import { drawSprite } from '../render/sprites';
 import { localScores } from '../services/leaderboard';
 import { GameScene } from './GameScene';
 import type { Scene } from './Scene';
 
-/** 右上角的音效開關 */
+/** 右上角的音效、音樂開關 */
 const SOUND_BUTTON = { x: GAME_WIDTH - 52, y: 26, w: 88, h: 28 } as const;
+const MUSIC_BUTTON = { x: GAME_WIDTH - 146, y: 26, w: 88, h: 28 } as const;
 const START_KEYS = ['Enter', 'Space', 'KeyZ'];
 
 /** 標題畫面：點擊開始、本機最高分、音效開關（難度選擇之後再加） */
@@ -24,6 +26,8 @@ export class TitleScene implements Scene {
   constructor(private readonly game: Game) {
     this.isTouch = game.input.touchDevice;
     game.input.buttons = [];
+    music.setDucked(false);
+    music.play('title');
   }
 
   update(dt: number): void {
@@ -32,6 +36,11 @@ export class TitleScene implements Scene {
     const input = this.game.input;
     if (input.wasPressed('KeyM') || hitButton(input.tap, SOUND_BUTTON)) {
       sfx.toggleMute();
+      sfx.play('select');
+      return;
+    }
+    if (hitButton(input.tap, MUSIC_BUTTON)) {
+      music.toggleMute();
       sfx.play('select');
       return;
     }
@@ -46,8 +55,8 @@ export class TitleScene implements Scene {
     ctx.fillStyle = 'rgba(11, 13, 26, 0.55)';
     ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
-    const sound = `${t('sound')}：${sfx.muted ? t('off') : t('on')}`;
-    renderMenuButton(ctx, SOUND_BUTTON, sound, sfx.muted ? '#8a8fa8' : '#7dff6a', 12);
+    renderMenuButton(ctx, SOUND_BUTTON, toggleLabel('sound', sfx.muted), sfx.muted ? '#8a8fa8' : '#7dff6a', 12);
+    renderMenuButton(ctx, MUSIC_BUTTON, toggleLabel('music', music.muted), music.muted ? '#8a8fa8' : '#7dff6a', 12);
 
     ctx.textAlign = 'center';
     ctx.fillStyle = COLORS.neon;

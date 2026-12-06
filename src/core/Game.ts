@@ -2,6 +2,7 @@ import { FONT, GAME_HEIGHT, TICK_SECONDS } from '../config';
 import type { Scene } from '../scenes/Scene';
 import { Input } from './input';
 import { GameLoop } from './loop';
+import { quality } from './quality';
 import { Viewport } from './viewport';
 
 /**
@@ -19,6 +20,7 @@ export class Game {
   private fps = 0;
   private frames = 0;
   private fpsTimer = performance.now();
+  private lastFrame = performance.now();
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -32,7 +34,13 @@ export class Game {
         this.scene?.update(dt);
         this.input.endTick();
       },
-      render: (alpha) => this.render(alpha),
+      render: (alpha) => {
+        // 量 FPS 給自動畫質用
+        const now = performance.now();
+        quality.frame((now - this.lastFrame) / 1000);
+        this.lastFrame = now;
+        this.render(alpha);
+      },
     });
     // 切到背景時讓場景進入暫停畫面，回來後由玩家自己決定何時繼續
     document.addEventListener('visibilitychange', () => {
@@ -75,7 +83,8 @@ export class Game {
       this.frames = 0;
       this.fpsTimer = now;
     }
-    const text = `FPS ${this.fps}  ${this.scene?.debugText?.() ?? ''}`;
+    const q = quality.setting === 'auto' ? `A:${quality.level}` : quality.level;
+    const text = `FPS ${this.fps} Q ${q}  ${this.scene?.debugText?.() ?? ''}`;
     const ctx = this.ctx;
     ctx.font = `9px ${FONT}`;
     ctx.textAlign = 'left';

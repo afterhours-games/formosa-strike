@@ -1,4 +1,5 @@
 import type { Pool } from '../core/pool';
+import { quality } from '../core/quality';
 import { pick, rand } from '../core/random';
 
 export interface Particle {
@@ -13,8 +14,6 @@ export interface Particle {
   dead: boolean;
 }
 
-/** 同時存在的粒子上限，避免爆炸太多時拖慢手機 */
-const MAX_PARTICLES = 500;
 const FIRE_COLORS = ['#fff6d5', '#ffd23c', '#ff9a3c', '#ff5a3c'] as const;
 
 export const createParticle = (): Particle => ({
@@ -38,7 +37,8 @@ function emit(
   colors: readonly string[],
   size: number,
 ): void {
-  if (pool.count >= MAX_PARTICLES) return;
+  // 同時存在的粒子有上限（依畫質），避免爆炸太多時拖慢手機
+  if (pool.count >= quality.profile.maxParticles) return;
   const p = pool.spawn();
   const angle = rand(0, Math.PI * 2);
   const speed = rand(speedMax * 0.2, speedMax);
@@ -53,7 +53,7 @@ function emit(
 
 /** 爆炸：power 越大，碎片越多、飛越遠 */
 export function spawnExplosion(pool: Pool<Particle>, x: number, y: number, power = 1): void {
-  const count = Math.round(12 * power);
+  const count = Math.max(2, Math.round(12 * power * quality.profile.particleScale));
   for (let i = 0; i < count; i++) {
     emit(pool, x, y, 110 * Math.sqrt(power), [0.3, 0.7], FIRE_COLORS, Math.random() < 0.3 ? 3 : 2);
   }
@@ -61,7 +61,8 @@ export function spawnExplosion(pool: Pool<Particle>, x: number, y: number, power
 
 /** 子彈打中時的小火花 */
 export function spawnSparks(pool: Pool<Particle>, x: number, y: number): void {
-  for (let i = 0; i < 2; i++) emit(pool, x, y, 90, [0.08, 0.16], ['#fff6d5'], 1);
+  const count = quality.profile.particleScale < 0.5 ? 1 : 2;
+  for (let i = 0; i < count; i++) emit(pool, x, y, 90, [0.08, 0.16], ['#fff6d5'], 1);
 }
 
 export function updateParticles(pool: Pool<Particle>, dt: number): void {

@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+﻿import { describe, expect, it } from 'vitest';
 import { sfx } from '../src/core/audio';
+import { music } from '../src/core/music';
+import { quality } from '../src/core/quality';
 import type { Game } from '../src/core/Game';
 import type { StageDef } from '../src/data/stages/types';
 import { single, type SpawnOrder } from '../src/data/waves';
@@ -298,7 +300,7 @@ describe('GameScene 模擬', () => {
       scene.pause();
       run(scene, 30);
       if (how === 'key') game.press('KeyR');
-      else (game.input as { tap: unknown }).tap = { x: 180, y: 386 };
+      else (game.input as { tap: unknown }).tap = { x: 180, y: 344 };
       scene.update(1 / 60);
       expect(game.scenes).toHaveLength(1);
       expect(game.scenes[0]).toBeInstanceOf(GameScene);
@@ -311,10 +313,10 @@ describe('GameScene 模擬', () => {
     const s = scene as unknown as Internals & { paused: boolean };
     scene.pause();
     run(scene, 30);
-    (game.input as { tap: unknown }).tap = { x: 180, y: 600 };
+    (game.input as { tap: unknown }).tap = { x: 180, y: 610 };
     scene.update(1 / 60);
     expect(s.paused).toBe(true);
-    (game.input as { tap: unknown }).tap = { x: 180, y: 330 };
+    (game.input as { tap: unknown }).tap = { x: 180, y: 296 };
     scene.update(1 / 60);
     expect(s.paused).toBe(false);
     expect(game.scenes).toHaveLength(0);
@@ -332,11 +334,45 @@ describe('GameScene 模擬', () => {
 
     scene.pause();
     run(scene, 30);
-    (game.input as { tap: unknown }).tap = { x: 180, y: 442 };
+    (game.input as { tap: unknown }).tap = { x: 180, y: 392 };
     scene.update(1 / 60);
     expect(sfx.muted).toBe(before);
     expect(s.paused).toBe(true);
     expect(game.scenes).toHaveLength(0);
+  });
+
+  it('暫停選單：「音樂」「畫質」按鈕切換設定，不會離開暫停', () => {
+    const musicBefore = music.muted;
+    const qualityBefore = quality.setting;
+    const game = fakeGame();
+    const scene = new GameScene(game as unknown as Game);
+    const s = scene as unknown as Internals & { paused: boolean };
+    scene.pause();
+    run(scene, 30);
+    (game.input as { tap: unknown }).tap = { x: 180, y: 440 };
+    scene.update(1 / 60);
+    expect(music.muted).toBe(!musicBefore);
+    (game.input as { tap: unknown }).tap = { x: 180, y: 488 };
+    scene.update(1 / 60);
+    expect(quality.setting).not.toBe(qualityBefore);
+    expect(s.paused).toBe(true);
+    expect(game.scenes).toHaveLength(0);
+    // 還原
+    music.toggleMute();
+    while (quality.setting !== qualityBefore) quality.cycle();
+  });
+
+  it('背景音樂：平常放關卡曲，Boss 出場換 Boss 曲，打完換回來', () => {
+    const game = fakeGame();
+    const scene = new GameScene(game as unknown as Game);
+    const s = scene as unknown as Internals & { bosses: { boss: unknown } };
+    expect(music.wanted).toBe('stage1');
+    s.bosses.boss = {} as unknown;
+    (scene as unknown as { updateMusic(): void }).updateMusic();
+    expect(music.wanted).toBe('boss');
+    s.bosses.boss = null;
+    (scene as unknown as { updateMusic(): void }).updateMusic();
+    expect(music.wanted).toBe('stage1');
   });
 });
 
@@ -440,7 +476,7 @@ describe('接關與結算流程', () => {
       scene.pause();
       run(scene, 30);
       if (how === 'key') game.press('KeyQ');
-      else (game.input as { tap: unknown }).tap = { x: 180, y: 498 };
+      else (game.input as { tap: unknown }).tap = { x: 180, y: 536 };
       scene.update(1 / 60);
       expect(game.scenes[0]).toBeInstanceOf(TitleScene);
     }

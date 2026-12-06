@@ -1,4 +1,5 @@
 import { GAME_HEIGHT, GAME_WIDTH, GROUND_SCROLL_SPEED } from '../config';
+import { quality } from '../core/quality';
 import { hash01, lerp } from '../core/random';
 
 /**
@@ -76,10 +77,12 @@ export class StreetBackground {
     // 屋頂（從上往下看），段與段之間留 3px 的防火巷
     ctx.fillStyle = BUILDING_COLORS[Math.floor(r(0) * BUILDING_COLORS.length)]!;
     ctx.fillRect(x, y, w, SEG - 3);
+    // 低畫質：只畫屋頂和招牌底色
+    const detail = quality.profile.detail;
 
     // 頂樓的冷氣機、水塔
     ctx.fillStyle = '#4a4e63';
-    const unitCount = 1 + Math.floor(r(1) * 3);
+    const unitCount = detail ? 1 + Math.floor(r(1) * 3) : 0;
     for (let i = 0; i < unitCount; i++) {
       const ux = x + 6 + Math.floor(r(2 + i) * (w - 30));
       const uy = y + 6 + Math.floor(r(5 + i) * (SEG - 26));
@@ -97,6 +100,7 @@ export class StreetBackground {
       ctx.globalAlpha = 0.85;
       ctx.fillRect(sx, sy, sw, sh);
       ctx.globalAlpha = 1;
+      if (!detail) return;
       // 招牌上的「字」
       ctx.fillStyle = '#15172a';
       for (let cy = sy + 3; cy + 6 <= sy + sh - 2; cy += 9) ctx.fillRect(sx + 2, cy, 6, 6);

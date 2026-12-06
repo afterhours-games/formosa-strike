@@ -50,8 +50,11 @@ class SoundEffects {
   private master: GainNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
   private readonly last = new Map<SfxId, number>();
+  /** 壓縮器：音效和音樂共用的最後一關 */
+  private bus: DynamicsCompressorNode | null = null;
   /** 正在響的雷射聲 */
   private laser: { oscs: OscillatorNode[]; gain: GainNode; level: number } | null = null;
+  private readonly unlockListeners: ((ctx: AudioContext) => void)[] = [];
 
   /** 在網頁上掛好「第一次操作就解鎖音效」的監聽 */
   init(): void {
@@ -60,6 +63,28 @@ class SoundEffects {
     for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) {
       window.addEventListener(type, unlock, { passive: true });
     }
+    // 切到背景時整個聲音停住（遊戲本身也會暫停），回來再繼續
+    document.addEventListener('visibilitychange', () => {
+      const c = this.ctx;
+      if (!c || c.state === 'closed') return;
+      if (document.hidden) void c.suspend();
+      else void c.resume();
+    });
+  }
+
+  /** 音效系統解鎖（建立 AudioContext）後通知；已經解鎖就立刻通知 */
+  onUnlock(fn: (ctx: AudioContext) => void): void {
+    if (this.ctx) fn(this.ctx);
+    else this.unlockListeners.push(fn);
+  }
+
+  /** 給音樂用：輸出節點、共用的白噪音 */
+  get output(): AudioNode | null {
+    return this.bus;
+  }
+
+  get noiseBuffer(): AudioBuffer | null {
+    return this.noiseBuf;
   }
 
   toggleMute(): boolean {
@@ -148,9 +173,11 @@ class SoundEffects {
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
       this.ctx = c;
       this.master = master;
+      this.bus = comp;
       this.noiseBuf = buf;
+      for (const fn of this.unlockListeners.splice(0)) fn(c);
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    if (this.ctx.state === 'suspended' && !document.hidden) void this.ctx.resume();
   }
 
   /** 單一音：頻率從 f0 滑到 f1，音量從 vol 衰減到 0 */

@@ -1,5 +1,6 @@
 import { FONT, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { sfx } from '../core/audio';
+import { music } from '../core/music';
 import type { Game } from '../core/Game';
 import type { Difficulty } from '../data/difficulty';
 import type { StageDef } from '../data/stages/types';
@@ -63,6 +64,8 @@ export class ResultScene implements Scene {
     this.newRecord = this.total > prevBest;
     this.best = Math.max(prevBest, this.total);
     game.input.buttons = [];
+    music.setDucked(false);
+    music.play('title');
   }
 
   update(dt: number): void {

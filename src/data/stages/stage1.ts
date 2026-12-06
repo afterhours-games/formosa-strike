@@ -16,6 +16,7 @@ export const STAGE_1: StageDef = {
   number: 1,
   name: 'stage1Name',
   end: 279,
+  music: 'stage1',
   sections: [
     { at: 0, name: 'sectionOpening' },
     { at: 25, name: 'sectionFront' },

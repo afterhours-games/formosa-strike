@@ -1,5 +1,6 @@
 import type { TextKey } from '../../i18n';
 import type { BossId } from '../bosses';
+import type { TrackId } from '../music';
 import type { WaveFactory } from '../waves';
 
 /** 時間軸上的一個固定事件 */
@@ -45,4 +46,6 @@ export interface StageDef {
   random: readonly RandomWindow[];
   /** 關卡時間到這裡、而且場上敵人都清空後就過關 */
   end: number;
+  /** 背景音樂（Boss 戰時換成 Boss 曲）；沒寫就用第 1 關的曲子 */
+  music?: TrackId;
 }
