@@ -96,7 +96,7 @@ class SoundEffects {
 
   /**
    * 雷射聲：照射中每個 tick 呼叫 setLaser(true, 等級)，停止照射、暫停時呼叫 setLaser(false)。
-   * 低音嗡嗡聲 + 高音電流聲，等級越高音越高、越響。
+   * 濾過的低音嗡嗡聲 + 柔和的正弦波高音（慢速起伏），等級越高音越高、越響。
    */
   setLaser(on: boolean, level = 1): void {
     const c = this.ctx;
@@ -115,22 +115,26 @@ class SoundEffects {
     if (!this.laser) {
       const gain = c!.createGain();
       gain.gain.setValueAtTime(0.0001, now);
-      const filter = c!.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 2400;
-      filter.connect(gain).connect(this.master!);
+      gain.connect(this.master!);
+      // 低音：鋸齒波濾掉高頻，只留溫和的嗡嗡聲（手機喇叭也聽得到）
       const low = c!.createOscillator();
       low.type = 'sawtooth';
+      const lowFilter = c!.createBiquadFilter();
+      lowFilter.type = 'lowpass';
+      lowFilter.frequency.value = 650;
+      lowFilter.Q.value = 0.5;
+      low.connect(lowFilter).connect(gain);
+      // 高音：柔和的正弦波，加上慢速的音量起伏，像能量流動的「嗡～」
       const high = c!.createOscillator();
-      high.type = 'square';
-      // 快速顫動（40Hz）讓聲音有「滋滋」的電流感
+      high.type = 'sine';
+      const shimmer = c!.createGain();
+      shimmer.gain.value = 0.35;
+      high.connect(shimmer).connect(gain);
       const lfo = c!.createOscillator();
-      lfo.frequency.value = 40;
+      lfo.frequency.value = 9;
       const lfoDepth = c!.createGain();
-      lfoDepth.gain.value = 60;
-      lfo.connect(lfoDepth).connect(high.frequency);
-      low.connect(filter);
-      high.connect(filter);
+      lfoDepth.gain.value = 0.12;
+      lfo.connect(lfoDepth).connect(shimmer.gain);
       for (const o of [low, high, lfo]) o.start(now);
       this.laser = { oscs: [low, high, lfo], gain, level: 0 };
     }
@@ -138,9 +142,10 @@ class SoundEffects {
     if (l.level !== level) {
       l.level = level;
       const [low, high] = l.oscs;
-      low!.frequency.setTargetAtTime(90 + level * 15, now, 0.03);
-      high!.frequency.setTargetAtTime(700 + level * 90, now, 0.03);
-      l.gain.gain.setTargetAtTime(0.07 + level * 0.01, now, 0.02);
+      low!.frequency.setTargetAtTime(85 + level * 10, now, 0.03);
+      high!.frequency.setTargetAtTime(420 + level * 45, now, 0.03);
+      // 稍微慢一點淡入，開始照射時不會「啪」一聲
+      l.gain.gain.setTargetAtTime(0.06 + level * 0.006, now, 0.04);
     }
   }
 
