@@ -2,6 +2,30 @@
 
 飛越台灣街道的縱向捲軸射擊網頁遊戲，手機和電腦都能玩。
 
+**▶ 立即遊玩：https://jason820407-tech.github.io/formosa-strike/**
+
+- 手機用瀏覽器打開，選「加到主畫面」就能像 App 一樣全螢幕玩，之後沒有網路也能玩。
+- 有新版本時畫面會出現「更新」按鈕，按下去就會換成新版。
+
+## 怎麼玩
+
+閃避敵彈、擊落機械軍團，撐到最後打倒 Boss 就過關。
+
+| 動作 | 手機 | 電腦 |
+|---|---|---|
+| 移動 | 在畫面任意位置拖曳 | 方向鍵／WASD，或滑鼠 |
+| 慢速移動 | — | 按住 Shift |
+| 射擊 | 自動 | 自動 |
+| 炸彈（清掉畫面上的敵彈） | 右下角炸彈按鈕 | X、空白鍵或滑鼠右鍵 |
+| 暫停 | 右上角暫停按鈕 | Esc 或 P |
+| 音效開關 | 暫停選單 | M |
+
+- **道具**：武器道具會輪流變換顏色，撿到同色可以升級，撿到不同色就換武器；另外還有炸彈、修復。
+- **血量**：被打中扣血，扣完可以接關（分數歸零重新計算）。
+- **設定**：暫停選單可以開關音效、音樂，切換畫質（自動／高／中／低）。
+
+## 其他文件
+
 - 企畫書：[docs/GDD.md](docs/GDD.md)
 - 素材授權：[CREDITS.md](CREDITS.md)
 
@@ -61,9 +85,19 @@ scripts/            工具腳本（例如產生圖示）
 
 ## 測試與發佈
 
-- **目前都在本機測試**（`npm run dev`），GitHub repo 只用來存放程式碼。
-- 自動部署到 GitHub Pages 暫時沒有啟用；要分享給朋友時再加回部署設定。
-  打包時用環境變數 `BASE_PATH` 指定子路徑，例如 repo 名稱為 Taiden 時是 `/Taiden/`。
+- **自動部署**：推送到 `main` 分支時，GitHub Actions（[.github/workflows/deploy.yml](.github/workflows/deploy.yml)）
+  會先跑測試，通過才建置並部署到 GitHub Pages。測試沒過就不會部署，線上版本維持原樣。
+- 第一次使用前：到 GitHub repo 的 **Settings → Pages**，把 **Source** 設成 **GitHub Actions**。
+- 部署進度可以在 repo 的 **Actions** 分頁看到，通常 1–2 分鐘完成。
+- GitHub Pages 的網址有子路徑 `/formosa-strike/`，打包時用環境變數 `BASE_PATH` 指定（Actions 會自動帶入 repo 名稱）。
+  要在本機用同樣的路徑測試打包後的版本（包含離線、加到主畫面）：
+
+  ```powershell
+  $env:BASE_PATH='/formosa-strike/'; npm run build
+  npx vite preview --base /formosa-strike/
+  ```
+
+  然後打開 http://localhost:4173/formosa-strike/
 
 ## 重新產生圖示
 
